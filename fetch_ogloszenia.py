@@ -20,7 +20,12 @@ TIME = re.compile(r"^\d{1,2}[.:,]\d{2}\b")
 def get(url, mock):
     d = os.environ.get("MOCK_DIR")
     if d: return open(os.path.join(d, mock), "rb").read()
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "lso-mbr-gdynia/1.0"}), timeout=30).read()
+    h = {"User-Agent": "Mozilla/5.0 (compatible; LSO-MBR-Gdynia/1.0; +https://github.com/4D1ks0nn/lso-mbr)",
+         "Accept": "application/rss+xml, application/xml, text/xml, text/html;q=0.9, */*;q=0.5", "Accept-Language": "pl,en;q=0.5"}
+    try:
+        return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30).read()
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"serwer odpowiedział {e.code} {e.reason} (nagłówek Server: {e.headers.get('Server')}); początek odpowiedzi: {e.read(160)!r}")
 
 def clean(t): return re.sub(r"\s+", " ", t.replace("\xa0", " ")).strip()
 
