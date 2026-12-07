@@ -721,7 +721,7 @@ g.onclick=async()=>{const lg=d.querySelector('#alg').value.trim().toLowerCase(),
 if(!/^[a-z0-9_.-]{3,20}$/.test(lg))return er('Login: 3-20 znaków, małe litery, cyfry lub _ . -');if(!/^\d{6}$/.test(pw))return er('PIN musi mieć dokładnie 6 cyfr.');if(reg&&(!nm||!r))return er('Wpisz imię i wybierz stopień.');
 g.disabled=true;er('');try{if(reg){const x=await sba('signup',{email:lg+AC_MAIL,password:pw});if(!x.access_token)throw new Error('Rejestracja wymaga potwierdzenia e-mail (wyłącz Confirm email w Supabase).');acSetSes(x);
 await sbr('POST','profiles',{id:SES.uid,login:lg,name:nm,rank:r.toLowerCase(),status:'pending'});pushReg()}else acSetSes(await sba('token?grant_type=password',{email:lg+AC_MAIL,password:pw}));
-await acLoadMe();if(ME.status==='approved'){d.remove();await acAfter()}else acGate()}catch(e){er(acTr(e.message));g.disabled=false}}}
+await acLoadMe();if(ME.status==='approved'&&ME.consent_at){d.remove();await acAfter()}else acGate()}catch(e){er(acTr(e.message));g.disabled=false}}}
 async function pushReg(){try{await acRefresh();await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({event:'registered'})})}catch(e){}}
 async function pushTo(to,title,body,url){try{await acRefresh();await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({to,title,body,url:url||'./'})})}catch(e){}}
 function acPend(){const d=acOv('<div id="apend" style="color:#fff;text-align:center;margin-bottom:14px">Cześć, '+esc(ME.name)+'!<br>Twoje konto czeka na zatwierdzenie przez ceremoniarza. Zajrzyj tu później.</div><button id="stg">Sprawdź ponownie</button><button id="apw" style="'+acLk+'">🔔 Powiadom mnie o zatwierdzeniu</button><button id="aout" style="'+acLk+'">Wyloguj</button>');
@@ -729,7 +729,7 @@ const chk=async()=>{try{await acLoadMe();if(ME.status==='approved')acGate()}catc
 clearInterval(acT);acT=setInterval(()=>{if(!document.getElementById('apend'))clearInterval(acT);else chk()},20000)}
 function acWelcome(){const d=acOv('<div style="text-align:center;color:#fff;font-size:20px">Cześć, '+esc(ME.name)+'!</div><div style="text-align:center;color:var(--mut);margin:4px 0 16px">'+PROF.r+'</div><button id="stg">Wejdź</button><button id="aout" style="'+acLk+'">To nie ja: wyloguj</button>');
 d.querySelector('#aout').onclick=acLogout;d.querySelector('#stg').onclick=async()=>{d.remove();await acAfter()}}
-function acGate(){if(!ME)acAuth(false);else if(ME.status!=='approved')acPend();else acWelcome()}
+function acGate(){if(!ME)acAuth(false);else if(!ME.consent_at)acConsent();else if(ME.status!=='approved')acPend();else acWelcome()}
 async function acAfter(){try{const r=await sbr('GET','progress?user_id=eq.'+ME.id+'&select=data');if(r&&r[0]&&r[0].data&&r[0].data.s){S=r[0].data.s;K=r[0].data.k||K;save()}else acPush()}catch(e){}tab=window.pwTab||'d';window.pwTab=null;draw()}
 async function acPush(){try{if(ME&&ME.status==='approved')await sbr('POST','progress?on_conflict=user_id',{user_id:ME.id,data:{s:S,k:K}},{Prefer:'resolution=merge-duplicates,return=minimal'})}catch(e){}}
 {let t=null;const _s3=save;save=function(){_s3();clearTimeout(t);t=setTimeout(acPush,1500)}}
@@ -740,7 +740,7 @@ if(SES){try{await acRefresh();await acLoadMe()}catch(e){ME=null;PROF=null}}else 
 async function admLoad(){try{const [p,g]=await Promise.all([sbr('GET','profiles?select=*&order=created_at.asc'),sbr('GET','progress?select=user_id,data')]);ADM={p:p||[],g:g||[]}}catch(e){ADM={p:[],g:[],err:e.message}}draw()}
 function admHtml(){if(!ADM){if(!admBusy){admBusy=true;admLoad()}return '<p class="note">Wczytuję…</p>'}
 const gm={};ADM.g.forEach(x=>gm[x.user_id]=x.data||{});const sel=u=>'<select data-rk="'+u.id+'" style="padding:8px;border-radius:10px;background:rgba(0,0,0,.35);color:#fff;border:1px solid var(--line);font:inherit">'+RK.map(x=>'<option value="'+x.toLowerCase()+'"'+(u.rank===x.toLowerCase()?' selected':'')+'>'+x+'</option>').join('')+'</select>';
-const card=(u,inner)=>'<div class="card" style="min-height:0;text-align:left"><div style="display:flex;align-items:center;gap:10px">'+avHtml(u.name,u.rank,44)+'<div><b>'+esc(u.name)+(u.is_admin?' (admin)':'')+'</b> <span class="note">'+esc(u.login)+'</span></div></div>'+inner+'</div>';
+const card=(u,inner)=>'<div class="card" style="min-height:0;text-align:left"><div style="display:flex;align-items:center;gap:10px">'+avHtml(u.name,u.rank,44)+'<div><b>'+esc(u.name)+(u.is_admin?' (admin)':'')+'</b> <span class="note">'+esc(u.login)+'</span><div class="note" style="margin:0;text-align:left;font-size:12px">'+(u.consent_at?'✅ zasady zaakceptowane '+new Date(u.consent_at).toLocaleDateString('pl-PL'):'⏳ zasady jeszcze niezaakceptowane')+'</div></div></div>'+inner+'</div>';
 const pe=ADM.p.filter(u=>u.status==='pending'),me=ADM.p.filter(u=>u.status==='approved');
 let h=(ADM.err?'<p class="note" style="color:var(--bad)">Błąd: '+esc(ADM.err)+'</p>':'')+'<button class="btn" id="admr" style="text-align:center;margin:0 0 10px">Odśwież</button><h2 style="font:700 18px Georgia,serif;margin:6px 0">Oczekujący ('+pe.length+')</h2>';
 h+=pe.length?pe.map(u=>card(u,'<div style="margin:8px 0">Stopień: '+sel(u)+'</div><div class="row"><button class="btn go" data-ok="'+u.id+'" style="text-align:center">Zatwierdź</button><button class="btn" data-del="'+u.id+'" style="text-align:center">Odrzuć</button></div>')).join(''):'<p class="note">Nikt nie czeka.</p>';
@@ -785,9 +785,9 @@ return psHtml(AK,'Aktualności pojawią się po pierwszym pobraniu ze strony par
 function nbHtml(){if(NB===null){if(!nbBusy){nbBusy=true;jget('nabozenstwa.json').then(d=>{NB=d}).catch(()=>{NB=false}).then(()=>draw())}return '<p class="note">Wczytuję…</p>'}
 if(!NB)return '<p class="note">Nie udało się wczytać godzin Mszy.</p>';
 return '<p class="note" style="text-align:left">'+esc(NB.title)+'</p>'+NB.sections.map(x=>`<div class="card" style="min-height:0;text-align:left"><div class="a" style="font-size:18px">${esc(x.name)}</div>${x.lines.map(l=>`<div style="margin:4px 0">${esc(l)}</div>`).join('')}</div>`).join('')+'<p class="note" style="font-size:12px">Źródło: <a href="https://mbrozancowa.pl/nabozenstwa/" target="_blank" rel="noopener" style="color:var(--acc)">strona parafii</a>. Zmiany godzin parafia podaje w ogłoszeniach.</p>'}
-function infoHtml(){const T=[['o','Ogłoszenia'],['a','Aktualności'],['m','Msze'],['i','Intencje']];
-return '<div class="row" style="margin:0 0 10px">'+T.map(x=>'<button class="btn'+(x[0]===infTab?' go':'')+'" data-inf="'+x[0]+'" style="text-align:center;padding:10px 4px">'+x[1]+'</button>').join('')+'</div>'
-+(infTab==='a'?akHtml():infTab==='m'?nbHtml():infTab==='i'?inHtml():lsoHtml()+'<h2 style="font:700 20px Georgia,serif;margin:14px 0 8px">Ogłoszenia parafialne</h2>'+agHtml())}
+function infoHtml(){const T=[['o','Ogłoszenia'],['k','Kalendarz'],['a','Aktualności'],['m','Msze'],['i','Intencje']];
+return '<div class="row" style="margin:0 0 10px">'+T.map(x=>'<button class="btn'+(x[0]===infTab?' go':'')+'" data-inf="'+x[0]+'" style="text-align:center;padding:10px 2px;font-size:13px">'+x[1]+'</button>').join('')+'</div>'
++(infTab==='k'?evHtml():infTab==='a'?akHtml():infTab==='m'?nbHtml():infTab==='i'?inHtml():lsoHtml()+'<h2 style="font:700 20px Georgia,serif;margin:14px 0 8px">Ogłoszenia parafialne</h2>'+agHtml())}
 {const _d7=draw;draw=function(){_d7();document.querySelectorAll('[data-inf]').forEach(b=>b.onclick=()=>{infTab=b.dataset.inf;draw()})}}
 </script>
 <script>
@@ -987,5 +987,44 @@ return '<details class="card" style="min-height:0;text-align:left"><summary styl
 {const _aw4=admWire;admWire=function(){_aw4();const r=document.getElementById('admr');if(r)r.addEventListener('click',()=>{RA=null;CT.t=0})}}
 {const _d14=draw;draw=function(){_d14();ctBadge();if(!ME||ME.status!=='approved')return;if(CT.t===0&&!CT.busy)ctLoad();if(Date.now()-ctTT>120000){ctTT=Date.now();ctTouch()}
 if(!ME.is_admin&&((tab==='a'&&infTab==='o')||document.getElementById('chg'))){if(LSO)rcMark('post',LSO.map(x=>x.id));if(PO)rcMark('poll',PO.polls.filter(p=>p.active).map(p=>p.id))}}}
+</script>
+<script>
+/* ZGODA I INFORMACJA O DANYCH + KALENDARZ WYDARZEŃ LSO */
+const TERMS='<p><b>LSO MBR Gdynia</b> to aplikacja Liturgicznej Służby Ołtarza parafii MB Różańcowej w Gdyni do nauki i przekazywania informacji. Prowadzi ją ceremoniarz LSO.</p>'
++'<p><b>Co zapisujemy:</b> imię, login i stopień; postępy w nauce i odznaki; kiedy ostatnio byłeś(aś) w aplikacji i czy wyświetliłeś(aś) ogłoszenia, ankiety i wiadomości; odpowiedzi w ankietach i wiadomości w czacie; a jeśli włączysz powiadomienia, adres urządzenia potrzebny do ich wysyłania. Nie zbieramy nazwisk, adresów, numerów telefonów ani zdjęć.</p>'
++'<p><b>Kto to widzi:</b> administrator LSO widzi wszystko powyżej. Pozostali członkowie widzą tylko Twoje imię, stopień i wiadomości w czacie grupowym.</p>'
++'<p><b>Prywatne wiadomości</b> z administratorami są widoczne dla wszystkich administratorów i nie da się ich usunąć. To dla bezpieczeństwa wszystkich.</p>'
++'<p><b>Gdzie:</b> dane są w bazie Supabase na serwerach w Europie. Nie są sprzedawane ani używane do reklam.</p>'
++'<p><b>Usunięcie konta:</b> w każdej chwili możesz poprosić administratora o usunięcie konta. Znikają wtedy też Twoje wiadomości i postępy.</p>';
+const RULES='<p><b>Zasady:</b> w aplikacji i na czacie piszemy kulturalnie i życzliwie, tylko w sprawach LSO i parafii. Nie wysyłamy cudzych danych ani zdjęć. Nie podajemy nikomu swojego hasła.</p>';
+function acConsent(){const d=acOv('<div style="color:#fff;font-size:18px;text-align:center;margin-bottom:8px">Zanim wejdziesz</div>'
++'<div style="max-height:38vh;overflow:auto;text-align:left;font-size:13.5px;line-height:1.45;color:#f4ecd8;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:4px 12px;margin-bottom:10px">'+TERMS+RULES+'</div>'
++['Przeczytałem(-am) informację o aplikacji i danych.','Będę przestrzegać zasad LSO i czatu.','Mam co najmniej 16 lat albo moi rodzice lub opiekunowie wiedzą o tej aplikacji i się zgadzają.'].map((t,i)=>'<label style="display:flex;gap:10px;align-items:flex-start;text-align:left;color:#fff;font-size:14px;margin:8px 0;cursor:pointer"><input type="checkbox" class="acc" style="width:20px;height:20px;flex:none;margin:1px 0 0"> <span>'+t+'</span></label>').join('')
++'<button id="stg" disabled>Akceptuję i wchodzę</button><button id="aout" style="'+acLk+'">Nie zgadzam się: wyloguj</button>');
+const g=d.querySelector('#stg'),cb=[...d.querySelectorAll('.acc')];cb.forEach(c=>c.onchange=()=>{g.disabled=!cb.every(x=>x.checked)});
+d.querySelector('#aout').onclick=acLogout;
+g.onclick=async()=>{g.disabled=true;try{await sbr('POST','rpc/accept_terms',{})}catch(e){}ME.consent_at=new Date().toISOString();d.remove();acGate()}}
+
+let EV=null,evBusy=false,evT=0;
+{const q=new URLSearchParams(location.search).get('inf');if(q)infTab=q}
+const evD=t=>new Date(t).toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'}),evH=t=>new Date(t).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
+const evRel=t=>{const a=new Date(t),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);const n=Math.round((a-b)/864e5);return n===0?'dziś':n===1?'jutro':n>1&&n<7?'za '+n+' dni':''};
+async function evLoad(){try{EV=(await sbr('GET','events?select=*&starts_at=gte.'+new Date(Date.now()-6*36e5).toISOString()+'&order=starts_at.asc&limit=60'))||[]}catch(e){EV=false}evT=Date.now();evBusy=false;draw()}
+const evNeed=()=>{if(ME&&ME.status==='approved'&&!evBusy&&(EV===null||Date.now()-evT>300000)){evBusy=true;evLoad()}};
+const evCard=e=>{const r=evRel(e.starts_at);return '<div class="card" style="min-height:0;text-align:left;display:flex;gap:12px;align-items:flex-start"><div style="flex:none;width:52px;text-align:center;border-radius:12px;padding:6px 0;background:rgba(232,184,74,.15);border:1px solid rgba(232,184,74,.4)"><div style="font:700 22px Georgia,serif">'+new Date(e.starts_at).getDate()+'</div><div style="font-size:11px">'+new Date(e.starts_at).toLocaleDateString('pl-PL',{month:'short'})+'</div></div><div style="flex:1;min-width:0"><b>'+esc(e.title)+'</b>'+(r?' <span style="background:#e8b84a;color:#1b1306;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700">'+r+'</span>':'')+'<div class="note" style="margin:2px 0;text-align:left">'+evD(e.starts_at)+', godz. '+evH(e.starts_at)+(e.place?' · '+esc(e.place):'')+'</div>'+(e.note?'<div style="white-space:pre-wrap;font-size:14px;margin-top:4px">'+esc(e.note)+'</div>':'')+(ME&&ME.is_admin?'<button data-evdel="'+e.id+'" style="margin-top:6px;background:none;border:0;color:var(--mut);font:12px sans-serif;cursor:pointer;padding:0">🗑 usuń</button>':'')+'</div></div>'};
+function evHtml(){if(!ME||ME.status!=='approved')return '';evNeed();if(EV===null)return '<p class="note">Wczytuję…</p>';
+if(EV===false)return '<p class="note">Nie udało się wczytać kalendarza.</p>';
+const inp='width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:#fff;font:inherit;margin:4px 0';
+let h=ME.is_admin?'<details class="card" style="min-height:0;text-align:left"><summary style="cursor:pointer;font-weight:700">➕ Dodaj wydarzenie</summary><input id="evt" maxlength="120" placeholder="Co? (np. Zbiórka LSO, próba przed Pasterką)" style="'+inp+'"><div style="display:flex;gap:8px"><input id="evd" type="date" style="'+inp+'"><input id="evh" type="time" value="18:00" style="'+inp+'"></div><input id="evp" maxlength="120" placeholder="Gdzie? (np. zakrystia)" style="'+inp+'"><textarea id="evn" rows="3" maxlength="1000" placeholder="Szczegóły (opcjonalnie)" style="'+inp+'"></textarea><label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="evpush" checked> Wyślij powiadomienie teraz</label><p class="note" style="text-align:left;margin:4px 0">Dzień wcześniej wszyscy dostaną automatyczne przypomnienie.</p><button class="btn go" id="evadd" style="text-align:center">Dodaj do kalendarza</button></details>':'';
+h+=EV.length?EV.map(evCard).join(''):'<p class="note">Brak zaplanowanych wydarzeń.</p>';
+return h+'<details class="card" style="min-height:0;text-align:left;margin-top:14px"><summary style="cursor:pointer;font-weight:700">ℹ️ Informacja o aplikacji i danych</summary><div style="font-size:14px;line-height:1.45">'+TERMS+RULES+'</div></details>'}
+function evNext(){if(!ME||ME.status!=='approved')return '';evNeed();if(!EV||!EV.length)return '';const e=EV.find(x=>+new Date(x.starts_at)>Date.now()-36e5);if(!e||+new Date(e.starts_at)-Date.now()>14*864e5)return '';
+return '<div class="card" id="evnext" style="min-height:0;text-align:left;cursor:pointer;border-color:rgba(232,184,74,.6)"><div class="cat">📅 Najbliższe wydarzenie LSO</div><b>'+esc(e.title)+'</b>'+(evRel(e.starts_at)?' · '+evRel(e.starts_at):'')+'<div class="note" style="margin:2px 0 0;text-align:left">'+evD(e.starts_at)+', godz. '+evH(e.starts_at)+(e.place?' · '+esc(e.place):'')+'</div></div>'}
+{const _dz=dziHtml;dziHtml=function(){return evNext()+_dz()}}
+{const _d=draw;draw=function(){_d();const nx=document.getElementById('evnext');if(nx)nx.onclick=()=>{tab='a';infTab='k';draw()};
+const a=document.getElementById('evadd');if(a)a.onclick=async()=>{const t=document.getElementById('evt').value.trim(),dd=document.getElementById('evd').value,hh=document.getElementById('evh').value||'00:00',pl=document.getElementById('evp').value.trim(),nt=document.getElementById('evn').value.trim(),pu=document.getElementById('evpush').checked;
+if(!t||!dd)return alert('Wpisz, co to za wydarzenie, i wybierz datę.');const at=new Date(dd+'T'+hh);if(isNaN(at))return alert('Nieprawidłowa data.');
+a.disabled=true;try{await sbr('POST','events',{title:t,starts_at:at.toISOString(),place:pl||null,note:nt||null});if(pu)notifyPush('📅 '+t,evD(at)+', godz. '+evH(at)+(pl?' · '+pl:''),'./?tab=a&inf=k');acToast('Dodano do kalendarza');EV=null}catch(e){alert('Nie udało się: '+e.message);a.disabled=false}draw()};
+document.querySelectorAll('[data-evdel]').forEach(b=>b.onclick=async()=>{if(!confirm('Usunąć to wydarzenie?'))return;try{await sbr('DELETE','events?id=eq.'+b.dataset.evdel);EV=EV.filter(x=>String(x.id)!==b.dataset.evdel)}catch(e){alert('Nie udało się: '+e.message)}draw()})}}
 </script>
 </body></html>

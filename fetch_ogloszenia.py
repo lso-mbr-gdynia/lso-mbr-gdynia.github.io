@@ -122,13 +122,41 @@ def intentions():
     if key.startswith("eyJ"): h["Authorization"] = "Bearer " + key
     urllib.request.urlopen(urllib.request.Request(SB_URL + "/rest/v1/intentions?on_conflict=id", data=json.dumps(rows).encode(), headers=h, method="POST"), timeout=30)
 
-def notify(title, body):
+def notify(title, body, url="./?tab=a"):
     """Wysyła powiadomienie do członków (przez funkcję w Supabase). Bez sekretu PUSH_SECRET nic nie robi."""
     if os.environ.get("DRY"): print("POWIADOMIENIE:", title, "|", body); return
     secret = os.environ.get("PUSH_SECRET", "").strip()
     if not secret: return
     h = {"Content-Type": "application/json", "x-push-secret": secret}
-    urllib.request.urlopen(urllib.request.Request(SB_URL + "/functions/v1/send-push", data=json.dumps({"title": title, "body": body, "url": "./?tab=a"}).encode(), headers=h, method="POST"), timeout=30)
+    urllib.request.urlopen(urllib.request.Request(SB_URL + "/functions/v1/send-push", data=json.dumps({"title": title, "body": body, "url": url}).encode(), headers=h, method="POST"), timeout=30)
+
+def reminders():
+    """Przypomnienie dzień przed wydarzeniem LSO (raz na wydarzenie), tylko między 8:00 a 21:00 czasu polskiego."""
+    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not key or not os.environ.get("PUSH_SECRET", "").strip():
+        print("POMINIĘTO przypomnienia: brak sekretu SUPABASE_SERVICE_KEY lub PUSH_SECRET"); return
+    try:
+        from zoneinfo import ZoneInfo
+        pl = ZoneInfo("Europe/Warsaw")
+    except Exception:
+        pl = dt.timezone(dt.timedelta(hours=1))
+    now = dt.datetime.now(dt.timezone.utc)
+    if not 8 <= now.astimezone(pl).hour < 21:
+        print("przypomnienia: cisza nocna, sprawdzę przy następnym uruchomieniu"); return
+    f = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+    h = {"apikey": key, "Content-Type": "application/json"}
+    if key.startswith("eyJ"): h["Authorization"] = "Bearer " + key
+    url = (SB_URL + "/rest/v1/events?select=id,title,starts_at,place&reminded=eq.false"
+           + "&starts_at=gt." + f(now) + "&starts_at=lte." + f(now + dt.timedelta(hours=26)))
+    evs = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30).read() or b"[]")
+    days = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
+    for e in evs:
+        t = dt.datetime.fromisoformat(e["starts_at"].replace("Z", "+00:00")).astimezone(pl)
+        when = "Dziś" if t.date() == now.astimezone(pl).date() else "Jutro"
+        notify(f"📅 {when}: {e['title']}", f"{days[t.weekday()]}, godz. {t:%H:%M}" + (f" · {e['place']}" if e.get("place") else ""), "./?tab=a&inf=k")
+        urllib.request.urlopen(urllib.request.Request(SB_URL + f"/rest/v1/events?id=eq.{e['id']}", data=b'{"reminded":true}',
+                               headers={**h, "Prefer": "return=minimal"}, method="PATCH"), timeout=30)
+    print("przypomnienia wysłane:", len(evs))
 
 def save(name, data):
     open(name, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
@@ -203,6 +231,7 @@ def main():
     jobs.append(("nabozenstwa.json", lambda: masses(PAGE, "nabozenstwa.html"), True))
     jobs.append(("intencje (baza)", intentions, False))
     jobs.append(("czytania (baza)", czytania, False))
+    jobs.append(("przypomnienia o wydarzeniach", reminders, False))
     for name, f, to_file in jobs:
         try:
             d = f()
