@@ -887,4 +887,63 @@ if(!isPr())return;document.querySelectorAll('nav button').forEach(b=>{if(!['d','
 ['.bar','.streak','#bd','.bdgs'].forEach(q=>document.querySelectorAll(q).forEach(e=>e.remove()));
 const r=[...document.querySelectorAll('.hd .rk')].find(e=>/opanowane/.test(e.textContent));if(r)r.remove()}}
 </script>
+<script>
+/* CZAT administratorów z członkami, STATUS AKTYWNOŚCI i ODCZYTY (wiadomości, ogłoszenia LSO, ankiety) */
+let CT={open:false,msgs:[],reads:[],people:[],sel:null,t:0,busy:false},ctTT=0;
+if(new URLSearchParams(location.search).get('chat'))window.pwOpenChat=1;
+const ctBtn='padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;cursor:pointer;width:auto';
+document.head.insertAdjacentHTML('beforeend','<style>#ctb{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:154px;z-index:70;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 85%,transparent);color:var(--fg);font-size:18px;cursor:pointer}#ctb b{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#e0243a;color:#fff;font:700 11px/18px sans-serif;text-align:center}#ctp{position:fixed;inset:calc(env(safe-area-inset-top,0px) + 58px) 8px 8px 8px;max-width:520px;margin:0 auto;z-index:65;display:flex;flex-direction:column;border-radius:16px;background:rgba(24,19,13,.98);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.7);color:var(--fg)}#ctp[hidden]{display:none}.cth{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}.cth b{flex:1}.ctm{flex:1;overflow:auto;padding:10px 12px}.ctbub{max-width:86%;padding:8px 11px;border-radius:14px;margin:6px 0;font-size:15px;line-height:1.35;white-space:pre-wrap;word-wrap:break-word}.ctbub.me{margin-left:auto;background:#e8b84a;color:#1b1306}.ctbub.th{background:rgba(255,255,255,.1)}.ctbub small{display:block;opacity:.75;font-size:11px;margin-top:3px}.cti{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}.cti textarea{flex:1;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:#fff;font:inherit;resize:none}.cti button{padding:0 16px;border-radius:12px;border:0;background:var(--acc);color:var(--acct);font:700 15px Georgia,serif;cursor:pointer}.ctrow{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;margin:6px 0;background:rgba(255,255,255,.06);cursor:pointer}.ctdot{width:10px;height:10px;border-radius:50%;background:#666;flex:none}.ctdot.on{background:#4fbf8a}</style>');
+document.body.insertAdjacentHTML('beforeend','<button id="ctb" hidden aria-label="Wiadomości">💬</button><div id="ctp" hidden></div>');
+const ctF=t=>{const d=new Date(t),h=d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?h:d.toLocaleDateString('pl-PL',{day:'numeric',month:'short'})+' '+h};
+const ctSeen=t=>{if(!t)return 'jeszcze nie logował(a) się';const m=(Date.now()-new Date(t))/6e4;return m<3?'online':m<60?'był(a) '+Math.round(m)+' min temu':'był(a) '+ctF(t)};
+const ctAdm=()=>!!(ME&&ME.is_admin);
+async function ctTouch(){try{if(ME&&ME.status==='approved'&&document.visibilityState==='visible')await sbr('POST','rpc/touch',{})}catch(e){}}
+const ctMark=(uid,th)=>{const r=CT.reads.find(x=>x.user_id===uid&&x.ref===th);return r?+new Date(r.read_at):0};
+const ctUnread=th=>CT.msgs.filter(m=>m.thread===th&&m.sender!==ME.id&&+new Date(m.created_at)>ctMark(ME.id,th)).length;
+const ctTotalUnread=()=>ctAdm()?CT.people.reduce((a,p)=>a+ctUnread(p.id),0):ctUnread('all')+ctUnread(ME.id);
+function ctBadge(){const b=document.getElementById('ctb');if(!b)return;const ok=!!(ME&&ME.status==='approved');b.hidden=!ok;const n=ok?ctTotalUnread():0;b.innerHTML='💬'+(n?'<b>'+n+'</b>':'')}
+async function ctLoad(){if(!ME||ME.status!=='approved'||CT.busy)return;CT.busy=true;const prev=CT.msgs.length;
+try{if(ctAdm()){const [m,r,p]=await Promise.all([sbr('GET','messages?select=*&order=created_at.desc&limit=400'),sbr('GET','reads?select=*&kind=eq.msg'),sbr('GET','profiles?select=id,name,rank,status,last_seen,is_admin&order=name')]);CT.msgs=(m||[]).reverse();CT.reads=r||[];CT.people=(p||[]).filter(x=>x.status==='approved'&&!x.is_admin)}
+else{const [m,r]=await Promise.all([sbr('GET','messages?select=*&or=(thread.eq.all,thread.eq.'+ME.id+')&order=created_at.desc&limit=200'),sbr('GET','reads?select=*&kind=eq.msg&user_id=eq.'+ME.id)]);CT.msgs=(m||[]).reverse();CT.reads=r||[]}}catch(e){}
+CT.t=Date.now();CT.busy=false;ctBadge();if(CT.open&&(CT.msgs.length!==prev||!CT.sel&&ctAdm()))ctRender()}
+async function ctMarkRead(th){const now=new Date().toISOString();try{await sbr('POST','reads?on_conflict=user_id,kind,ref',{user_id:ME.id,kind:'msg',ref:th,read_at:now},{Prefer:'resolution=merge-duplicates,return=minimal'});const r=CT.reads.find(x=>x.user_id===ME.id&&x.ref===th);if(r)r.read_at=now;else CT.reads.push({user_id:ME.id,kind:'msg',ref:th,read_at:now});ctBadge()}catch(e){}}
+async function ctPush(to,title,body){try{await acRefresh();await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({to,title,body:body.slice(0,100),url:'./?chat=1'})})}catch(e){}}
+function ctRender(){const p=document.getElementById('ctp');if(!p)return;p.hidden=!CT.open;if(!CT.open)return;
+const adm=ctAdm(),th=adm?CT.sel:ME.id,old=document.getElementById('cti'),val=old?old.value:'';let head,body='',inp='';
+if(adm&&!th){head='<b>Wiadomości</b>';const last=id=>{const a=CT.msgs.filter(m=>m.thread===id);return a[a.length-1]};
+const rows=[{id:'all',name:'📢 Do wszystkich',sub:'wiadomość do całej LSO'}].concat(CT.people.slice().sort((a,b)=>{const la=last(a.id),lb=last(b.id);return (lb?+new Date(lb.created_at):0)-(la?+new Date(la.created_at):0)||a.name.localeCompare(b.name)}).map(x=>{const l=last(x.id);return{id:x.id,name:x.name,rank:x.rank,seen:x.last_seen,sub:l?(l.sender===x.id?'':'Ty: ')+l.body.slice(0,50):'brak wiadomości',un:ctUnread(x.id)}}));
+body=rows.map(r=>'<div class="ctrow" data-ct="'+r.id+'">'+(r.id==='all'?'':'<span class="ctdot'+(ctSeen(r.seen)==='online'?' on':'')+'"></span>')+'<div style="flex:1;min-width:0"><b>'+esc(r.name)+'</b>'+(r.rank?' <span class="note">'+esc(r.rank)+'</span>':'')+'<div class="note" style="margin:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(r.sub)+(r.seen!==undefined?' · '+ctSeen(r.seen):'')+'</div></div>'+(r.un?'<b style="background:#e0243a;color:#fff;border-radius:10px;padding:2px 8px;font-size:12px">'+r.un+'</b>':'')+'</div>').join('')||'<p class="note">Brak zatwierdzonych członków.</p>'}
+else{const msgs=adm?CT.msgs.filter(m=>m.thread===th):CT.msgs.filter(m=>m.thread==='all'||m.thread===ME.id),per=adm&&th!=='all'?CT.people.find(x=>x.id===th):null;
+head='<b>'+(adm?(th==='all'?'📢 Do wszystkich':esc(per?per.name:'?')+(per?'<div class="note" style="margin:0;text-align:left">'+ctSeen(per.last_seen)+'</div>':'')):'Wiadomości')+'</b>';
+body=(adm?'':'<p class="note" style="text-align:left">Rozmowa jest widoczna dla administratorów LSO. Administratorzy widzą też, kiedy ostatnio byłeś(aś) w aplikacji i co przeczytałeś(aś).</p>')+(msgs.length?'':'<p class="note">Brak wiadomości.</p>')+msgs.map(m=>{const mine=m.sender===ME.id,fromAdm=!per&&adm?mine:(adm?m.sender!==th:m.sender!==ME.id);
+const who=mine?'':(adm?(per&&m.sender===th?esc(per.name):'Administrator'):'Administrator'),tm=+new Date(m.created_at);let rc='';
+if(adm&&m.sender!==(per?per.id:'')){if(th==='all'){const rd=CT.people.filter(x=>ctMark(x.id,'all')>=tm),nr=CT.people.filter(x=>ctMark(x.id,'all')<tm);rc='Przeczytało '+rd.length+'/'+CT.people.length+(nr.length?'<details><summary style="cursor:pointer">kto nie przeczytał</summary>'+nr.map(x=>esc(x.name)).join(', ')+'</details>':'')}else rc=ctMark(th,th)>=tm?'✓✓ przeczytane':'✓ wysłano'}
+return '<div class="ctbub '+(mine?'me':'th')+'">'+(who?'<b>'+(m.thread==='all'?'📢 ':'')+who+'</b><br>':(m.thread==='all'?'<b>📢 do wszystkich</b><br>':''))+esc(m.body)+'<small>'+ctF(m.created_at)+(rc?' · '+rc:'')+'</small></div>'}).join('');
+inp='<div class="cti"><textarea id="cti" rows="2" maxlength="1000" placeholder="Napisz wiadomość…"></textarea><button id="cts">Wyślij</button></div>'}
+p.innerHTML='<div class="cth">'+(adm&&th?'<button id="ctback" style="'+ctBtn+'">‹</button>':'')+head+'<button id="ctx" style="'+ctBtn+'">✕</button></div><div class="ctm" id="ctm">'+body+'</div>'+inp;
+const g=id=>document.getElementById(id);g('ctx').onclick=()=>{CT.open=false;ctRender()};if(g('ctback'))g('ctback').onclick=()=>{CT.sel=null;ctRender()};
+p.querySelectorAll('[data-ct]').forEach(r=>r.onclick=()=>{CT.sel=r.dataset.ct;ctRender()});
+if(g('cts'))g('cts').onclick=ctSend;if(g('cti')&&val)g('cti').value=val;const m=g('ctm');if(m&&(th))m.scrollTop=m.scrollHeight;
+if(th){if(adm){if(th!=='all'&&ctUnread(th))ctMarkRead(th)}else{if(ctUnread('all'))ctMarkRead('all');if(ctUnread(ME.id))ctMarkRead(ME.id)}}}
+async function ctSend(){const ta=document.getElementById('cti'),v=ta.value.trim(),th=ctAdm()?CT.sel:ME.id;if(!v||!th)return;ta.disabled=true;
+try{await sbr('POST','messages',{thread:th,sender:ME.id,body:v});if(ctAdm())ctPush(th==='all'?'all':[th],th==='all'?'Wiadomość od administratora LSO':'Wiadomość od administratora',v);else ctPush('admins',ME.name,v);ta.value='';CT.t=0;CT.busy=false;await ctLoad()}catch(e){alert('Nie udało się wysłać: '+e.message)}
+const t2=document.getElementById('cti');if(t2)t2.disabled=false;ctRender()}
+document.getElementById('ctb').onclick=()=>{CT.open=!CT.open;if(CT.open&&ctAdm())CT.sel=null;ctRender();if(CT.open)ctLoad().then(ctRender)};
+setInterval(()=>{if(!ME||ME.status!=='approved'||document.visibilityState!=='visible')return;ctTouch();if(CT.open||Date.now()-CT.t>60000)ctLoad();if(window.pwOpenChat&&!document.getElementById('st')){window.pwOpenChat=0;CT.open=true;ctRender();ctLoad().then(ctRender)}},20000);
+/* odczyty ogłoszeń LSO i ankiet (wyświetlenie w aplikacji) */
+const rcSet=new Set();
+async function rcMark(kind,ids){const f=ids.filter(i=>!rcSet.has(kind+i));if(!f.length)return;f.forEach(i=>rcSet.add(kind+i));try{await sbr('POST','reads?on_conflict=user_id,kind,ref',f.map(i=>({user_id:ME.id,kind,ref:String(i)})),{Prefer:'resolution=ignore-duplicates,return=minimal'})}catch(e){f.forEach(i=>rcSet.delete(kind+i))}}
+/* panel administratora: kto co przeczytał */
+let RA=null,raBusy=false;
+async function raLoad(){try{RA=(await sbr('GET','reads?select=*'))||[]}catch(e){RA=[]}raBusy=false;draw()}
+function raHtml(){if(!ME||!ME.is_admin)return '';if(RA===null&&!raBusy){raBusy=true;raLoad()}if(!RA||!ADM)return '';
+const mem=ADM.p.filter(u=>u.status==='approved'&&!u.is_admin),rd=(u,k,ref)=>RA.some(r=>r.user_id===u&&r.kind===k&&r.ref===String(ref)),posts=LSO||[],polls=(PA?PA.polls:[]).filter(p=>p.active),votes=PA?PA.votes:[];
+const rows=mem.map(u=>{const up=posts.filter(x=>!rd(u.id,'post',x.id)).length,upo=polls.filter(p=>!rd(u.id,'poll',p.id)).length,na=polls.filter(p=>!votes.some(v=>v.poll_id===p.id&&v.user_id===u.id)).length,mk=ctMark(u.id,u.id),um=CT.msgs.filter(m=>m.thread===u.id&&m.sender!==u.id&&+new Date(m.created_at)>mk).length;
+return '<div style="margin:8px 0;text-align:left"><span class="ctdot'+(ctSeen(u.last_seen)==='online'?' on':'')+'" style="display:inline-block;margin-right:6px"></span><b>'+esc(u.name)+'</b> <span class="note">'+ctSeen(u.last_seen)+'</span><div class="note" style="margin:2px 0 0;text-align:left">Ogłoszenia LSO nieprzeczytane: '+up+' · ankiety nieprzeczytane: '+upo+', bez odpowiedzi: '+na+' · Twoje wiadomości nieprzeczytane: '+um+'</div></div>'}).join('');
+return '<details class="card" style="min-height:0;text-align:left"><summary style="cursor:pointer;font-weight:700">👁 Aktywność i odczyty ('+mem.length+')</summary>'+(rows||'<p class="note">Brak zatwierdzonych członków.</p>')+'<p class="note" style="font-size:12px;text-align:left">„Przeczytane" znaczy: wyświetlone w aplikacji.</p></details>'}
+{const _ah4=admHtml;admHtml=function(){return raHtml()+_ah4()}}
+{const _aw4=admWire;admWire=function(){_aw4();const r=document.getElementById('admr');if(r)r.addEventListener('click',()=>{RA=null;CT.t=0})}}
+{const _d14=draw;draw=function(){_d14();ctBadge();if(!ME||ME.status!=='approved')return;if(CT.t===0&&!CT.busy)ctLoad();if(Date.now()-ctTT>120000){ctTT=Date.now();ctTouch()}
+if(!ME.is_admin&&((tab==='a'&&infTab==='o')||document.getElementById('chg'))){if(LSO)rcMark('post',LSO.map(x=>x.id));if(PO)rcMark('poll',PO.polls.filter(p=>p.active).map(p=>p.id))}}}
+</script>
 </body></html>
