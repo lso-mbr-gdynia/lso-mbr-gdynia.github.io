@@ -3,7 +3,28 @@
 import json, os, re, sys, urllib.request, xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from html import unescape
+from html.entities import html5
 from html.parser import HTMLParser
+
+_XML_BUILTIN = {"amp", "lt", "gt", "apos", "quot"}
+_ENT_RE = re.compile(rb"&([a-zA-Z][a-zA-Z0-9]*);")
+
+def _fix_entities(raw: bytes) -> bytes:
+    """Kanały WordPressa używają encji HTML (np. &nbsp;, &rsquo;), których XML nie zna
+    i które powodują błąd "undefined entity" w ET.fromstring. Zamieniamy je na znaki Unicode."""
+    def repl(m):
+        name = m.group(1).decode("ascii", "replace")
+        if name in _XML_BUILTIN:
+            return m.group(0)
+        val = html5.get(name + ";") or html5.get(name)
+        return val.encode("utf-8") if val else m.group(0)
+    return _ENT_RE.sub(repl, raw)
+
+def parse_xml(raw: bytes):
+    try:
+        return ET.fromstring(raw)
+    except ET.ParseError:
+        return ET.fromstring(_fix_entities(raw))
 
 BASE = "https://mbrozancowa.pl"
 FEEDS = {"ogloszenia.json": BASE + "/category/ogloszenia-parafialne/feed/",
@@ -45,7 +66,7 @@ class Blocks(HTMLParser):
 
 def feed(url, mock):
     posts = []
-    for it in ET.fromstring(get(url, mock)).iter("item"):
+    for it in parse_xml(get(url, mock)).iter("item"):
         p = Blocks(); p.feed(it.findtext(NS) or "")
         posts.append({"title": clean(it.findtext("title") or ""), "date": parsedate_to_datetime(it.findtext("pubDate")).isoformat(),
                       "url": it.findtext("link") or "", "items": p.out[:25]})
@@ -88,7 +109,7 @@ def text_lines(html):
 def intentions():
     """Intencje mszalne trafiają do bazy (tylko dla zatwierdzonych członków), a nie do publicznego repozytorium."""
     rows = []
-    for it in ET.fromstring(get(INT_FEED, "intencje.xml")).iter("item"):
+    for it in parse_xml(get(INT_FEED, "intencje.xml")).iter("item"):
         rows.append({"id": it.findtext("guid") or it.findtext("link"), "title": clean(it.findtext("title") or ""), "url": it.findtext("link") or "",
                      "posted_at": parsedate_to_datetime(it.findtext("pubDate")).isoformat(), "body": "\n".join(text_lines(it.findtext(NS) or ""))})
     rows = [r for r in rows if r["body"]][:8]
