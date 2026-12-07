@@ -194,7 +194,7 @@ else{const p=nmOf(pq);h+=`<div class="card" style="min-height:0"><div class="cat
 return h}
 const TY={pt:'Patena',kl:'Kielich główny',pu:'Puryfikaterz',pk:'Palka',kd:'Dodatkowy kielich',pc:'Puszka'},IMGT={pt:'pt',kl:'kl',kd:'kl',pu:'pu',pk:'pk',pc:'pc'};
 const SLS={s:[['pt','pt','c',152,147,15],['kl','kl','c',260,132,12],['pu','pu','r',215,125,24,14],['pk','pk','r',216,97,22,22]],
-m:[['pt','pt','c',22,170,9],['kl','kl','c',76,165,7],['pu','pu','r',49,160,17,10],['pk','pk','r',50,127,14,14],['k2a','kd','c',122,159,10],['k2b','kd','c',150,159,10],['c1','pc','c',263,160,8.5],['c2','pc','c',283,160,8.5],['c3','pc','c',303,160,8.5]]};
+m:[['pt','pt','c',48,165,10],['pk','pk','r',86,123,15,15],['pu','pu','r',86,138,16,9],['kl','kl','c',112,142,8],['k2a','kd','c',150,160,9],['k2b','kd','c',170,160,9],['c1','pc','c',263,160,8.5],['c2','pc','c',283,160,8.5],['c3','pc','c',303,160,8.5]]};
 let amode='s';
 const MS=[['Części Mszy',['Obrzędy wstępne','Liturgia Słowa','Liturgia Eucharystyczna','Obrzędy zakończenia']],['Obrzędy wstępne',['Wejście','Znak krzyża i pozdrowienie','Akt pokuty','Kyrie','Gloria','Kolekta']],['Liturgia Słowa',['I czytanie','Psalm','II czytanie','Aklamacja (Alleluja)','Ewangelia','Homilia','Wyznanie wiary','Modlitwa powszechna']],['Modlitwa eucharystyczna',['Prefacja','Sanctus','Epikleza','Konsekracja','Anamneza','Ofiarowanie','Wstawiennictwa','Doksologia']],['Obrzędy Komunii',['Ojcze nasz','Embolizm','Znak pokoju','Baranku Boży','Komunia','Modlitwa po Komunii']],['Ubieranie księdza',['Alba','Cingulum','Stuła','Ornat']],['Kolory szat',null],['Dzwonienie',0]];
 const DAY=864e5,U=(y,m,d)=>Date.UTC(y,m,d),yOf=t=>new Date(t).getUTCFullYear();
@@ -295,7 +295,11 @@ const HT={f:['Fiszki','Dotknij karty i sprawdź, co pamiętasz'],q:['Test','Wybi
 let bdo=false,bdSeen=null;
 function badgeList(){let T=0,P=0,O=0,M=0;for(const [k,a] of Object.entries(S)){T+=a[0];if(isNaN(+k)){if(k[0]==='p')P+=a[0];else if(k[0]==='o')O+=a[0];else if(k[0]==='m')M+=a[0]}}
 const b=K.b||0,n=nm();
-return [['🔔','Pierwszy krok','Poprawna odpowiedź',T,1],['💯','Setka','100 poprawnych odpowiedzi',T,100],['🔥','Trzy dni','Seria 3 dni',b,3],['🔥','Tydzień','Seria 7 dni',b,7],['🌋','Miesiąc','Seria 30 dni',b,30],['📚','Znawca fiszek','10 opanowanych fiszek',n,10],['🎓','Wszystko wiem','Wszystkie fiszki opanowane',n,C.length],['🗺️','Znawca kościoła','15 dobrych w Planie',P,15],['🕯️','Mistrz ołtarza','15 dobrych w Ołtarzu',O,15],['⛪','Znawca Mszy','15 dobrych w Mszy',M,15]]}
+return [['🔔','Pierwszy krok','Poprawna odpowiedź',T,1],['💯','Setka','100 poprawnych odpowiedzi',T,100],['🔥','Trzy dni','Seria 3 dni',b,3],['🔥','Tydzień','Seria 7 dni',b,7],['🌋','Miesiąc','Seria 30 dni',b,30],['📚','Znawca fiszek','10 opanowanych fiszek',n,10],['🎓','Wszystko wiem','Wszystkie fiszki opanowane',n,C.length],['🗺️','Znawca kościoła','15 dobrych w Planie',P,15],['🕯️','Mistrz ołtarza','15 dobrych w Ołtarzu',O,15],['⛪','Znawca Mszy','15 dobrych w Mszy',M,15],
+['🕯️','Mistrz ołtarza 3D','Ukończony symulator ołtarza 3D',(S.s0||[0])[0],1],
+['🥖','Dary, Lavabo i dzwonki 3D','Ukończony symulator darów 3D',(S.s1||[0])[0],1],
+['♨️','Mistrz kadzidła 3D','Ukończony symulator kadzidła 3D',(S.s2||[0])[0],1],
+['⛪','Cała Msza 3D','Ukończony symulator całej Mszy 3D',(S.s3||[0])[0],1]]}
 function badgeBar(){const L=badgeList(),E=L.filter(x=>x[3]>=x[4]);
 if(bdSeen===null)bdSeen=new Set(E.map(x=>x[1]));else{const nw=E.filter(x=>!bdSeen.has(x[1]));nw.forEach(x=>bdSeen.add(x[1]));if(nw.length){const t=document.createElement('div');t.className='toast';t.textContent='🏅 Nowa odznaka: '+nw[0][1]+'!';document.body.appendChild(t);if(typeof sfx!=='undefined')sfx.badge();setTimeout(()=>t.remove(),3800)}}
 let h='<button class="btn" id="bd" style="text-align:center;padding:9px;margin:0 0 10px">🏅 Odznaki '+E.length+'/'+L.length+(bdo?' ▴':' ▾')+'</button>';
