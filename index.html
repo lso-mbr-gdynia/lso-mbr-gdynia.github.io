@@ -877,4 +877,14 @@ act(async()=>{await sbr('POST','polls',{question:q,options:o,allow_text:at});if(
 a.querySelectorAll('[data-pt]').forEach(x=>x.onclick=()=>{const p=PA.polls.find(z=>z.id===+x.dataset.pt);act(()=>sbr('PATCH','polls?id=eq.'+x.dataset.pt,{active:!p.active}))});
 a.querySelectorAll('[data-pd]').forEach(x=>x.onclick=()=>{if(confirm('Usunąć ankietę razem z odpowiedziami?'))act(()=>sbr('DELETE','polls?id=eq.'+x.dataset.pd))})}}
 </script>
+<script>
+/* STOPIEŃ KSIĄDZ: widzi tylko Dziś, Tomy i Info (bez nauki, ankiet i panelu) */
+RK.push('Ksiądz');
+const isPr=()=>!!(ME&&ME.rank==='ksiądz'&&!ME.is_admin);
+{const _ph=pollHtml;pollHtml=function(){return isPr()?'':_ph()}}
+{const _d13=draw;draw=function(){if(isPr()&&!['d','a','l'].includes(tab))tab='d';_d13();
+if(!isPr())return;document.querySelectorAll('nav button').forEach(b=>{if(!['d','a','l'].includes(b.dataset.t))b.remove()});
+['.bar','.streak','#bd','.bdgs'].forEach(q=>document.querySelectorAll(q).forEach(e=>e.remove()));
+const r=[...document.querySelectorAll('.hd .rk')].find(e=>/opanowane/.test(e.textContent));if(r)r.remove()}}
+</script>
 </body></html>
