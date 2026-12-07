@@ -806,7 +806,10 @@ if(tab==='f'){const fc=document.getElementById('fc');if(fc){const n=Math.min((S[
 /* ŁĄCZNIK DO SYMULATORA 3D: przycisk na górze zakładki Ołtarz otwiera oltarz3d.html */
 {const _d9=draw;draw=function(){_d9();if(tab!=='o'||document.getElementById('sim3d'))return;
 const h=document.querySelector('.hero')||document.querySelector('nav');if(!h)return;
-h.insertAdjacentHTML('afterend','<a id="sim3d" class="btn go" href="oltarz3d.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 10px">🕯️ Symulator rozkładania ołtarza 3D</a>')}}
+h.insertAdjacentHTML('afterend','<a id="sim3d" class="btn go" href="oltarz3d.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 6px">🕯️ Symulator rozkładania ołtarza 3D</a>'
++'<a class="btn go" href="symulator_darow.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 6px">🥖 Symulator darów, Lavabo i dzwonków 3D</a>'
++'<a class="btn go" href="symulator_kadzidla.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 6px">♨️ Symulator kadzidła 3D</a>'
++'<a class="btn go" href="symulator_mszy.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 10px">⛪ Symulator całej Mszy 3D</a>')}}
 </script>
 <script>
 /* PWA I POWIADOMIENIA: instalacja jak aplikacja, dzwonek 🔔 (zapis urządzenia), wysyłka przez funkcję send-push */

@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Symulator Darów, Lavabo i Dzwonków 3D — LSO MBR Gdynia</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #14100d;
+      --panel-bg: rgba(29, 22, 17, 0.94);
+      --panel-border: rgba(216, 178, 94, 0.26);
+      --gold: #d8b25e;
+      --gold-bright: #f2d488;
+      --text-main: #f4ede0;
+      --text-muted: #b7a892;
+      --ok: #57c287;
+      --warn: #ebb047;
+      --err: #e56b5a;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(216, 178, 94, 0.16), transparent 52%),
+        linear-gradient(180deg, #1b140f 0%, #0e0b09 100%);
+      color: var(--text-main);
+    }
+
+    .sim-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.52);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .sim-btn {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+      transition: all 0.16s ease;
+    }
+
+    .sim-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(216, 178, 94, 0.36);
+      transform: translateY(-1px);
+    }
+
+    .sim-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .sim-btn.active {
+      background: linear-gradient(135deg, rgba(242, 212, 136, 0.28), rgba(185, 139, 50, 0.32));
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+
+    .sim-btn.green-active {
+      background: linear-gradient(135deg, #2fb87c, #1f8e5d);
+      border-color: #47d195;
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(39, 168, 112, 0.32);
+    }
+
+    .sim-btn.primary {
+      background: linear-gradient(135deg, #e5bf69, #b5862c);
+      color: #1d1307;
+      border-color: transparent;
+    }
+
+    .action-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(216, 178, 94, 0.24);
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .action-btn:hover {
+      background: rgba(216, 178, 94, 0.15);
+      border-color: var(--gold);
+      transform: translateY(-1px);
+    }
+
+    #sceneContainer {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #sceneContainer canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Górny pasek aplikacji LSO MBR Gdynia -->
+  <header class="sticky top-0 z-20 px-4 sm:px-6 py-3.5 bg-[#120d0a]/92 backdrop-blur-md border-b border-[rgba(216,178,94,0.25)] flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl grid place-items-center font-extrabold text-xs text-[#211609] bg-gradient-to-br from-[#f3d68b] to-[#b98b32] shadow-md shrink-0">
+        LSO
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-[#f4ede0]">
+            Symulator Darów, Lavabo i Dzwonków 3D
+          </h1>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#d8b25e]/20 text-[#f2d488] border border-[#d8b25e]/35">
+            LSO MBR Gdynia
+          </span>
+        </div>
+        <p class="text-xs text-[#b7a892]">
+          Posługa ministranta ołtarza • Ampułki (wino i woda) • Lavabo • Dzwonki i Gong według zwyczaju parafii
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Tryb nauki / sprawdzianu -->
+      <div class="seg-group" role="group" aria-label="Tryb">
+        <button id="mode-learn" class="sim-btn green-active" type="button">Tryb treningu</button>
+        <button id="mode-exam" class="sim-btn" type="button">Sprawdzian LSO</button>
+      </div>
+
+      <!-- Widok kamery -->
+      <div class="seg-group" role="group" aria-label="Kamera">
+        <button id="cam-altar" class="sim-btn active" type="button">Ołtarz i kredens</button>
+        <button id="cam-credenza" class="sim-btn" type="button">Zbliżenie na kredens</button>
+        <button id="cam-steps" class="sim-btn" type="button">Stopnie i dzwonki</button>
+      </div>
+
+      <button id="btn-restart" class="sim-btn primary" type="button">Od nowa</button>
+    </div>
+  </header>
+
+  <!-- Pasek postępu liturgicznego -->
+  <div class="max-w-[1580px] w-full mx-auto px-4 sm:px-6 pt-3.5">
+    <div class="sim-panel rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-1.5" id="phase-pills">
+        <span class="px-3 py-1 rounded-lg text-xs font-semibold bg-[#d8b25e]/25 text-[#f2d488] border border-[#d8b25e]/40" data-phase="0">
+          1. Przygotowanie darów
+        </span>
+        <span class="px-3 py-1 rounded-lg text-xs font-semibold bg-white/5 text-[#b7a892]" data-phase="1">
+          2. Lavabo (obmycie rąk)
+        </span>
+        <span class="px-3 py-1 rounded-lg text-xs font-semibold bg-white/5 text-[#b7a892]" data-phase="2">
+          3. Przeistoczenie (dzwonki)
+        </span>
+        <span class="px-3 py-1 rounded-lg text-xs font-semibold bg-white/5 text-[#b7a892]" data-phase="3">
+          4. Komunia i puryfikacja
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3 px-2 text-xs">
+        <span class="text-[#b7a892]">Etap: <strong id="hud-step" class="text-[#f2d488]">1 / 15</strong></span>
+        <span class="text-[#b7a892]">Wynik: <strong id="hud-score" class="text-[#57c287]">100%</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Główna siatka -->
+  <main class="flex-1 max-w-[1580px] w-full mx-auto px-4 sm:px-6 py-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <!-- Lewa kolumna: Scena 3D i czynności -->
+    <section class="lg:col-span-8 flex flex-col gap-3.5 min-w-0">
+      <div class="relative rounded-2xl overflow-hidden border border-[rgba(216,178,94,0.3)] bg-[#100c09] shadow-2xl aspect-[16/10] min-h-[380px] sm:min-h-[460px]">
+        <div id="sceneContainer"></div>
+
+        <!-- Górne statusy HUD -->
+        <div class="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-10">
+          <div class="flex flex-wrap gap-2">
+            <div class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#120d0a]/85 border border-white/15 backdrop-blur-md text-[#f4ede0]">
+              Stanowisko ministrantów: <strong id="hud-pos" class="text-[#f2d488]">Przy kredensie</strong>
+            </div>
+            <div class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#120d0a]/85 border border-white/15 backdrop-blur-md text-[#f4ede0]">
+              W rękach: <strong id="hud-hands" class="text-[#57c287]">Gotowi do posługi</strong>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btn-test-bell" class="pointer-events-auto px-3 py-1.5 rounded-full text-xs font-bold bg-[#120d0a]/88 border border-[#d8b25e]/45 text-[#f2d488] hover:bg-[#d8b25e]/20 transition cursor-pointer" type="button">
+              🔔 Test dzwonków
+            </button>
+            <button id="btn-test-gong" class="pointer-events-auto px-3 py-1.5 rounded-full text-xs font-bold bg-[#120d0a]/88 border border-[#d8b25e]/45 text-[#f2d488] hover:bg-[#d8b25e]/20 transition cursor-pointer" type="button">
+              🟡 Test gongu
+            </button>
+          </div>
+        </div>
+
+        <!-- Komunikat na dole sceny -->
+        <div id="feedback-box" class="absolute bottom-3 left-3 right-3 px-4 py-2.5 rounded-xl bg-[#140e0a]/92 border border-[#d8b25e]/35 backdrop-blur-md text-xs sm:text-sm text-[#f4ede0] flex items-center justify-between gap-3 z-10">
+          <span id="feedback-text">Kliknij naczynia na kredensie 3D lub wybierz czynność poniżej, aby rozpocząć posługę przy darach.</span>
+          <span id="feedback-tag" class="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#d8b25e]/20 text-[#f2d488]">Start</span>
+        </div>
+      </div>
+
+      <!-- Panel czynności LSO -->
+      <div class="sim-panel rounded-2xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-[#d8b25e] mb-2.5">
+            1. Ampułki, Kielich, Lavabo i Puryfikacja
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button class="action-btn" data-action="bring_chalice" type="button">
+              <span>Zanieś kielich i bieliznę na ołtarz</span>
+              <span class="text-[#f2d488]">Ołtarz</span>
+            </button>
+            <button class="action-btn" data-action="bring_host" type="button">
+              <span>Podaj puszkę / patenę z hostiami</span>
+              <span class="text-[#f2d488]">Chleb</span>
+            </button>
+            <button class="action-btn" data-action="serve_wine" type="button">
+              <span>Podaj ampułkę z WINEM (uszko do księdza)</span>
+              <span class="text-[#e56b5a]">Wino</span>
+            </button>
+            <button class="action-btn" data-action="serve_water" type="button">
+              <span>Podaj ampułkę z WODĄ</span>
+              <span class="text-[#7cc4fa]">Woda</span>
+            </button>
+            <button class="action-btn" data-action="return_credenza" type="button">
+              <span>Odłóż ampułki na kredens</span>
+              <span class="text-[#f2d488]">Kredens</span>
+            </button>
+            <button class="action-btn" data-action="serve_lavabo" type="button">
+              <span>Lavabo: dzbanuszek, tacka i ręczniczek</span>
+              <span class="text-[#57c287]">Lavabo</span>
+            </button>
+            <button class="action-btn" data-action="purification" type="button">
+              <span>Puryfikacja i odniesienie kielicha</span>
+              <span class="text-[#f2d488]">Kredens</span>
+            </button>
+            <button class="action-btn" data-action="go_steps" type="button">
+              <span>Przejdź przed stopnie i uklęknij</span>
+              <span class="text-[#f2d488]">Postawa</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-[#d8b25e] mb-2.5">
+            2. Dzwonki ołtarzowe i Gong (zwyczaj parafii)
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button class="action-btn" data-action="ring_epiclesis" type="button">
+              <span>Epikleza (wyciągnięcie rąk)</span>
+              <span class="text-[#f2d488]">3× dzwonki</span>
+            </button>
+            <button class="action-btn" data-action="gong_host" type="button">
+              <span>Podniesienie Hostii</span>
+              <span class="text-[#f2d488]">3× gong</span>
+            </button>
+            <button class="action-btn" data-action="ring_genuflect_1" type="button">
+              <span>1. uklęknięcie po Hostii</span>
+              <span class="text-[#f2d488]">1× dzwonek</span>
+            </button>
+            <button class="action-btn" data-action="gong_chalice" type="button">
+              <span>Podniesienie Kielicha</span>
+              <span class="text-[#f2d488]">3× gong</span>
+            </button>
+            <button class="action-btn" data-action="ring_genuflect_2" type="button">
+              <span>2. uklęknięcie po Kielichu</span>
+              <span class="text-[#f2d488]">2× dzwonki</span>
+            </button>
+            <button class="action-btn" data-action="ring_agnus" type="button">
+              <span>Po całym „Baranku Boży”</span>
+              <span class="text-[#f2d488]">3× dzwonki</span>
+            </button>
+            <button class="action-btn sm:col-span-2" data-action="ring_tabernacle" type="button">
+              <span>Po Komunii: tabernakulum zamknięte + ksiądz klęka</span>
+              <span class="text-[#f2d488]">3× dzwonki</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prawa kolumna: Instrukcja kroku, zasady LSO i historia -->
+    <aside class="lg:col-span-4 flex flex-col gap-3.5">
+      <div class="sim-panel rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h2 class="text-sm font-bold text-[#f2d488]" id="card-phase-title">Etap 1: Przygotowanie darów</h2>
+          <span id="card-step-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/10 text-[#f4ede0]">
+            Krok 1 / 15
+          </span>
+        </div>
+
+        <div id="card-instruction" class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs sm:text-sm leading-relaxed text-[#f4ede0]">
+          Na początku przygotowania darów zanieś z kredensu na ołtarz kielich z korporałem, puryfikaterzem, pateną i palką.
+        </div>
+
+        <div id="card-rule" class="mt-2.5 text-xs text-[#b7a892] leading-relaxed">
+          Zasada LSO: Ampułki podajemy celebransowi bez zatyczek, z uszkiem skierowanym w jego stronę — najpierw wino, potem wodę.
+        </div>
+      </div>
+
+      <div class="sim-panel rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-[#f2d488] mb-2">Schemat dzwonków i gongu (Wasza parafia)</h2>
+        <ul class="space-y-1.5 text-xs text-[#b7a892] leading-relaxed">
+          <li>• <strong class="text-[#f4ede0]">Epikleza:</strong> <span class="text-[#f2d488]">3× dzwonki</span>.</li>
+          <li>• <strong class="text-[#f4ede0]">Podniesienie Hostii:</strong> <span class="text-[#f2d488]">3× gong</span> → <strong class="text-[#f4ede0]">1. uklęknięcie:</strong> <span class="text-[#f2d488]">1× dzwonek</span>.</li>
+          <li>• <strong class="text-[#f4ede0]">Podniesienie Kielicha:</strong> <span class="text-[#f2d488]">3× gong</span> → <strong class="text-[#f4ede0]">2. uklęknięcie:</strong> <span class="text-[#f2d488]">2× dzwonki</span>.</li>
+          <li>• <strong class="text-[#f4ede0]">Po całym „Baranku Boży”:</strong> <span class="text-[#f2d488]">3× dzwonki</span>.</li>
+          <li>• <strong class="text-[#f4ede0]">Po Komunii (zamknięcie tabernakulum + przyklęknięcie księdza):</strong> <span class="text-[#f2d488]">3× dzwonki</span>.</li>
+        </ul>
+      </div>
+
+      <div class="sim-panel rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-[#f2d488] mb-2">Dziennik posługi ministranta</h2>
+        <ul id="log-list" class="space-y-1.5 max-h-44 overflow-y-auto pr-1 text-xs text-[#b7a892]"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      // Kroki posługi LSO przy darach, Lavabo, dzwonkach, gongu i puryfikacji
+      const STEPS = [
+        {
+          phase: 0,
+          phaseTitle: "Etap 1: Przygotowanie darów",
+          instruction: "Zanieś z kredensu na ołtarz kielich z rozłożonym korporałem, puryfikaterzem, pateną i palką.",
+          rule: "Na początku liturgii eucharystycznej ministranci przygotowują ołtarz, przynosząc kielich z bielizną kielichową.",
+          expected: "bring_chalice"
+        },
+        {
+          phase: 0,
+          phaseTitle: "Etap 1: Przygotowanie darów",
+          instruction: "Podaj celebransowi puszkę (cyborium) lub patenę z chlebem do konsekracji.",
+          rule: "Ministrant podaje naczynie z chlebem z prawej strony ołtarza i oddaje lekki skłon.",
+          expected: "bring_host"
+        },
+        {
+          phase: 0,
+          phaseTitle: "Etap 1: Przygotowanie darów",
+          instruction: "Podaj celebransowi ampułkę z WINEM (bez zatyczki, uszkiem w stronę księdza).",
+          rule: "Zawsze jako pierwszą podajemy ampułkę z winem.",
+          expected: "serve_wine"
+        },
+        {
+          phase: 0,
+          phaseTitle: "Etap 1: Przygotowanie darów",
+          instruction: "Podaj celebransowi ampułkę z WODĄ, a po dolaniu kropli wody oddaj skłon głowy.",
+          rule: "Gdy kapłan wypowiada modlitwę „Przez to misterium wody i wina...”, podajemy wodę.",
+          expected: "serve_water"
+        },
+        {
+          phase: 0,
+          phaseTitle: "Etap 1: Przygotowanie darów",
+          instruction: "Odłóż ampułki na kredens i przygotuj zestaw do obmycia rąk (Lavabo).",
+          rule: "Po podaniu wina i wody odkładamy ampułki na kredens i bierzemy dzbanuszek, tackę oraz ręczniczek.",
+          expected: "return_credenza"
+        },
+        {
+          phase: 1,
+          phaseTitle: "Etap 2: Lavabo (obmycie rąk)",
+          instruction: "Podejdź z prawej strony ołtarza do Lavabo: polej dłonie kapłana wodą nad tacką i podaj ręczniczek.",
+          rule: "Ministranci podchodzą razem: pierwszy polewa palce celebransa wodą nad tacką, drugi podaje rozłożony ręczniczek.",
+          expected: "serve_lavabo"
+        },
+        {
+          phase: 2,
+          phaseTitle: "Etap 3: Przeistoczenie (dzwonki i gong)",
+          instruction: "Przejdź przed stopnie ołtarza, uklęknij i przygotuj dzwonki oraz gong przed Modlitwą Eucharystyczną.",
+          rule: "Przed epiklezą ministranci klękają przed stopniami ołtarza przy dzwonkach i gongu.",
+          expected: "go_steps"
+        },
+        {
+          phase: 2,
+          phaseTitle: "Etap 3: Przeistoczenie (dzwonki i gong)",
+          instruction: "Zadzwoń 3× dzwonkami na Epiklezę (gdy celebrans wyciąga dłonie nad darami).",
+          rule: "Zwyczaj parafii: przy epiklezie dzwonimy 3 razy dzwonkami.",
+          expected: "ring_epiclesis"
+        },
+        {
+          phase: 2,
+          phaseTitle: "Etap 3: Przeistoczenie (dzwonki i gong)",
+          instruction: "Uderz 3× w GONG przy podniesieniu Najświętszej Hostii.",
+          rule: "Zwyczaj parafii: podczas ukazania Hostii bijemy 3 razy w gong.",
+          expected: "gong_host"
+        },
+        {
+          phase: 2,
+          phaseTitle: "Etap 3: Przeistoczenie (dzwonki i gong)",
+          instruction: "Zadzwoń 1× dzwonkiem przy 1. uklęknięciu celebransa po podniesieniu Hostii.",
+          rule: "Zwyczaj parafii: po podniesieniu Hostii, gdy ksiądz klęka po raz pierwszy, dzwonimy 1 raz dzwonkiem.",
+          expected: "ring_genuflect_1"
+        },
+        {
+          phase: 2,
+          phaseTitle: "Etap 3: Przeistoczenie (dzwonki i gong)",
+          instruction: "Uderz 3× w GONG przy podniesieniu Kielicha z Krwią Pańską.",
+          rule: "Zwyczaj parafii: podczas ukazania Kielicha bijemy 3 razy w gong.",
+          expected: "gong_chalice"
+        },
+        {
+          phase: 2,
+          phaseTitle: "Etap 3: Przeistoczenie (dzwonki i gong)",
+          instruction: "Zadzwoń 2× dzwonkami przy 2. uklęknięciu celebransa po podniesieniu Kielicha.",
+          rule: "Zwyczaj parafii: po podniesieniu Kielicha, gdy ksiądz klęka po raz drugi, dzwonimy 2 razy dzwonkami.",
+          expected: "ring_genuflect_2"
+        },
+        {
+          phase: 3,
+          phaseTitle: "Etap 4: Komunia, puryfikacja i tabernakulum",
+          instruction: "Zadzwoń 3× dzwonkami po całym śpiewie/recytacji „Baranku Boży...”.",
+          rule: "Zwyczaj parafii: po całym „Baranku Boży...” dzwonimy 3 razy dzwonkami.",
+          expected: "ring_agnus"
+        },
+        {
+          phase: 3,
+          phaseTitle: "Etap 4: Komunia, puryfikacja i tabernakulum",
+          instruction: "Po Komunii Świętej podejdź z wodą do puryfikacji, a następnie odnieś kielich i bieliznę na kredens.",
+          rule: "Kapłan obmywa palce i kielich wodą, po czym ministrant odnosi naczynia na kredens.",
+          expected: "purification"
+        },
+        {
+          phase: 3,
+          phaseTitle: "Etap 4: Komunia, puryfikacja i tabernakulum",
+          instruction: "Po odłożeniu Najświętszego Sakramentu do tabernakulum, zamknięciu drzwiczek i uklęknięciu księdza zadzwoń 3× dzwonkami.",
+          rule: "Zwyczaj parafii: gdy wszystko zostanie schowane do tabernakulum, drzwiczki zamknięte i ksiądz uklęknie, dzwonimy 3 razy dzwonkami.",
+          expected: "ring_tabernacle"
+        }
+      ];
+
+      // Dźwięk dzwonków ołtarzowych oraz głębokiego gongu w Tone.js
+      let bellSynth = null;
+      let gongSynth = null;
+
+      function playBellSound(times = 1) {
+        try {
+          if (typeof Tone !== "undefined") {
+            if (Tone.context.state !== "running") {
+              Tone.start();
+            }
+            if (!bellSynth) {
+              bellSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "sine" },
+                envelope: { attack: 0.005, decay: 0.9, sustain: 0.05, release: 1.4 }
+              }).toDestination();
+              bellSynth.volume.value = -8;
+            }
+            const notes = ["E6", "G#6", "B6", "E7"];
+            for (let t = 0; t < times; t++) {
+              const delay = t * 0.42;
+              setTimeout(() => {
+                bellSynth.triggerAttackRelease(notes, "0.6s");
+                state.bellShake = 1.0;
+              }, delay * 1000);
+            }
+          }
+        } catch (_) {}
+      }
+
+      function playGongSound(times = 3) {
+        try {
+          if (typeof Tone !== "undefined") {
+            if (Tone.context.state !== "running") {
+              Tone.start();
+            }
+            if (!gongSynth) {
+              gongSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.02, decay: 2.2, sustain: 0.12, release: 2.6 }
+              }).toDestination();
+              gongSynth.volume.value = -5;
+            }
+            const gongNotes = ["C2", "G2", "D3", "E3", "B3"];
+            for (let t = 0; t < times; t++) {
+              const delay = t * 0.72;
+              setTimeout(() => {
+                gongSynth.triggerAttackRelease(gongNotes, "1.6s");
+                state.gongShake = 1.0;
+              }, delay * 1000);
+            }
+          }
+        } catch (_) {}
+      }
+
+      const container = document.getElementById("sceneContainer");
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1b1511);
+      scene.fog = new THREE.FogExp2(0x19130f, 0.018);
+
+      const camera = new THREE.PerspectiveCamera(45, 16 / 10, 0.1, 110);
+
+      const hemi = new THREE.HemisphereLight(0xfff3dc, 0x3b2d22, 0.85);
+      scene.add(hemi);
+
+      const spot = new THREE.DirectionalLight(0xffe6bd, 1.15);
+      spot.position.set(5.5, 10.5, 6.2);
+      spot.castShadow = true;
+      spot.shadow.mapSize.width = 2048;
+      spot.shadow.mapSize.height = 2048;
+      scene.add(spot);
+
+      // Budowa prezbiterium, ołtarza, kredensu, naczyń, dzwonków i ministrantów
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xe3b64b, metalness: 0.85, roughness: 0.24 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3e24, roughness: 0.62 });
+      const clothMat = new THREE.MeshStandardMaterial({ color: 0xf6f1e4, roughness: 0.84 });
+      const glassWineMat = new THREE.MeshStandardMaterial({
+        color: 0x8f1d28,
+        transparent: true,
+        opacity: 0.82,
+        roughness: 0.15
+      });
+      const glassWaterMat = new THREE.MeshStandardMaterial({
+        color: 0xaad8f5,
+        transparent: true,
+        opacity: 0.68,
+        roughness: 0.12
+      });
+
+      // Posadzka prezbiterium i dywan
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 24),
+        new THREE.MeshStandardMaterial({ color: 0x36281f, roughness: 0.65 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const carpet = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 0.02, 7.2),
+        new THREE.MeshStandardMaterial({ color: 0x6b1d23, roughness: 0.88 })
+      );
+      carpet.position.set(-0.6, 0.01, 0.4);
+      carpet.receiveShadow = true;
+      scene.add(carpet);
+
+      // Ołtarz główny po lewej/środku
+      const altarGroup = new THREE.Group();
+      altarGroup.position.set(-1.15, 0, -1.35);
+      scene.add(altarGroup);
+
+      const altarBody = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.02, 1.55), woodMat);
+      altarBody.position.y = 0.51;
+      altarBody.castShadow = true;
+      altarBody.receiveShadow = true;
+      altarGroup.add(altarBody);
+
+      const altarCloth = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.06, 1.65), clothMat);
+      altarCloth.position.y = 1.04;
+      altarCloth.receiveShadow = true;
+      altarGroup.add(altarCloth);
+
+      // Świece na ołtarzu
+      for (const cx of [-1.45, 1.45]) {
+        const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.16, 18), goldMat);
+        holder.position.set(cx, 1.15, -0.52);
+        const wax = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.04, 0.34, 18),
+          new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.5 })
+        );
+        wax.position.set(cx, 1.39, -0.52);
+        const flame = new THREE.Mesh(
+          new THREE.SphereGeometry(0.03, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffcf66 })
+        );
+        flame.scale.y = 1.8;
+        flame.position.set(cx, 1.6, -0.52);
+        altarGroup.add(holder, wax, flame);
+      }
+
+      // Kredens po prawej stronie
+      const credenzaGroup = new THREE.Group();
+      credenzaGroup.position.set(2.35, 0, -0.65);
+      scene.add(credenzaGroup);
+
+      const credenzaBody = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.92, 1.85), woodMat);
+      credenzaBody.position.y = 0.46;
+      credenzaBody.castShadow = true;
+      credenzaBody.receiveShadow = true;
+      credenzaGroup.add(credenzaBody);
+
+      const credenzaCloth = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.04, 1.92), clothMat);
+      credenzaCloth.position.y = 0.94;
+      credenzaCloth.receiveShadow = true;
+      credenzaGroup.add(credenzaCloth);
+
+      // Interaktywne naczynia 3D przenoszone między kredensem a ołtarzem
+      const chaliceSet = new THREE.Group();
+      const corpMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.012, 0.85), clothMat);
+      corpMesh.position.y = 0.006;
+      const chFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.04, 22), goldMat);
+      chFoot.position.y = 0.025;
+      const chStem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.22, 16), goldMat);
+      chStem.position.y = 0.14;
+      const chCup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.04, 0.15, 24), goldMat);
+      chCup.position.y = 0.31;
+      const pallTop = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.26), clothMat);
+      pallTop.position.y = 0.4;
+      chaliceSet.add(corpMesh, chFoot, chStem, chCup, pallTop);
+      scene.add(chaliceSet);
+
+      const ciboriumMesh = new THREE.Group();
+      const cibBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.15, 22), goldMat);
+      cibBowl.position.y = 0.15;
+      const cibLid = new THREE.Mesh(new THREE.SphereGeometry(0.11, 22, 12), goldMat);
+      cibLid.position.y = 0.23;
+      ciboriumMesh.add(cibBowl, cibLid);
+      scene.add(ciboriumMesh);
+
+      const wineCruet = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.22, 20), glassWineMat);
+      const waterCruet = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.22, 20), glassWaterMat);
+      scene.add(wineCruet, waterCruet);
+
+      // Zestaw Lavabo (tacka, dzbanuszek i ręczniczek)
+      const lavaboGroup = new THREE.Group();
+      const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.03, 24), goldMat);
+      tray.position.y = 0.015;
+      const pitcher = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.22, 20), glassWaterMat);
+      pitcher.position.set(-0.04, 0.13, 0);
+      const towel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.34), clothMat);
+      towel.position.set(0.24, 0.015, 0);
+      lavaboGroup.add(tray, pitcher, towel);
+      scene.add(lavaboGroup);
+
+      // Zestaw 4-głosowych dzwonków ołtarzowych przy stopniach
+      const bellsGroup = new THREE.Group();
+      bellsGroup.position.set(0.25, 0.02, 1.35);
+      const bellBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.34), goldMat);
+      bellsGroup.add(bellBase);
+      for (const [bx, bz] of [[-0.08, -0.08], [0.08, -0.08], [-0.08, 0.08], [0.08, 0.08]]) {
+        const cup = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.11, 18), goldMat);
+        cup.position.set(bx, 0.08, bz);
+        bellsGroup.add(cup);
+      }
+      scene.add(bellsGroup);
+
+      // Gong kościelny na stojaku obok dzwonków
+      const gongGroup = new THREE.Group();
+      gongGroup.position.set(0.88, 0.02, 1.32);
+      const gongFoot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.24), woodMat);
+      gongFoot.position.y = 0.02;
+      const gongPostL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.62, 0.04), woodMat);
+      gongPostL.position.set(-0.18, 0.31, 0);
+      const gongPostR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.62, 0.04), woodMat);
+      gongPostR.position.set(0.18, 0.31, 0);
+      const gongTopBar = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.04, 0.05), woodMat);
+      gongTopBar.position.set(0, 0.61, 0);
+      const gongDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.025, 28), goldMat);
+      gongDisc.rotation.x = Math.PI / 2;
+      gongDisc.position.set(0, 0.36, 0);
+      gongGroup.add(gongFoot, gongPostL, gongPostR, gongTopBar, gongDisc);
+      scene.add(gongGroup);
+
+      // Tabernakulum z tyłu prezbiterium (do schowania Najświętszego Sakramentu po Komunii)
+      const tabGroup = new THREE.Group();
+      tabGroup.position.set(-1.15, 0, -3.55);
+      const tabPillar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.15, 0.56), woodMat);
+      tabPillar.position.y = 0.575;
+      const tabSafe = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.44), goldMat);
+      tabSafe.position.y = 1.41;
+      tabGroup.add(tabPillar, tabSafe);
+      scene.add(tabGroup);
+
+      // Sylwetki celebransa i dwóch ministrantów
+      function createPerson(robeCol, surplice = false, chasuble = false) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.26, 1.28, 20),
+          new THREE.MeshStandardMaterial({ color: robeCol, roughness: 0.78 })
+        );
+        body.position.y = 0.64;
+        body.castShadow = true;
+        g.add(body);
+
+        if (surplice) {
+          const surp = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.2, 0.28, 0.74, 20),
+            new THREE.MeshStandardMaterial({ color: 0xf8f5ec, roughness: 0.82 })
+          );
+          surp.position.y = 0.88;
+          g.add(surp);
+        }
+
+        if (chasuble) {
+          const chas = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.35, 1.06, 20),
+            new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.7 })
+          );
+          chas.position.y = 0.76;
+          g.add(chas);
+        }
+
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.135, 18, 14),
+          new THREE.MeshStandardMaterial({ color: 0xe6be9a, roughness: 0.65 })
+        );
+        head.position.y = 1.43;
+        g.add(head);
+
+        return g;
+      }
+
+      const priest = createPerson(0xf4efe2, false, true);
+      priest.position.set(-1.15, 0, -2.45);
+      scene.add(priest);
+
+      const server1 = createPerson(0x161618, true, false);
+      const server2 = createPerson(0x161618, true, false);
+      scene.add(server1, server2);
+
+      // Stan symulacji
+      const state = {
+        mode: "learn", // "learn" | "exam"
+        cameraMode: "altar",
+        stepIdx: 0,
+        score: 100,
+        kneeling: false,
+        priestKneeling: false,
+        bellShake: 0,
+        gongShake: 0,
+        priestTarget: new THREE.Vector3(-1.15, 0, -2.45),
+        s1Target: new THREE.Vector3(1.55, 0, -0.55),
+        s2Target: new THREE.Vector3(1.75, 0, 0.15),
+        chaliceTarget: new THREE.Vector3(2.25, 0.96, -1.05),
+        cibTarget: new THREE.Vector3(2.45, 0.96, -0.35),
+        wineTarget: new THREE.Vector3(2.15, 1.07, 0.12),
+        waterTarget: new THREE.Vector3(2.48, 1.07, 0.12),
+        lavaboTarget: new THREE.Vector3(2.3, 0.96, 0.58)
+      };
+
+      function setCamera(mode) {
+        state.cameraMode = mode;
+        document.querySelectorAll('[id^="cam-"]').forEach((b) => b.classList.remove("active"));
+        const btn = document.getElementById("cam-" + mode);
+        if (btn) btn.classList.add("active");
+
+        if (mode === "altar") {
+          camera.position.set(0.55, 3.65, 4.35);
+          camera.lookAt(0.15, 0.9, -0.95);
+        } else if (mode === "credenza") {
+          camera.position.set(2.35, 2.35, 1.95);
+          camera.lookAt(2.35, 0.95, -0.65);
+        } else if (mode === "steps") {
+          camera.position.set(0.15, 2.2, 3.85);
+          camera.lookAt(-0.35, 0.85, -0.5);
+        }
+      }
+
+      function addLog(text, ok = true) {
+        const ul = document.getElementById("log-list");
+        const li = document.createElement("li");
+        li.className = "flex items-start gap-2 leading-snug";
+        li.innerHTML = `<span class="${ok ? "text-[#57c287]" : "text-[#e56b5a]"} font-bold">•</span><span>${text}</span>`;
+        ul.prepend(li);
+      }
+
+      function setFeedback(text, kind = "info") {
+        const box = document.getElementById("feedback-box");
+        const txt = document.getElementById("feedback-text");
+        const tag = document.getElementById("feedback-tag");
+        txt.textContent = text;
+
+        if (kind === "ok") {
+          box.style.borderColor = "rgba(87, 194, 135, 0.55)";
+          tag.style.background = "rgba(87, 194, 135, 0.22)";
+          tag.style.color = "#57c287";
+          tag.textContent = "Poprawnie";
+        } else if (kind === "err") {
+          box.style.borderColor = "rgba(229, 107, 90, 0.65)";
+          tag.style.background = "rgba(229, 107, 90, 0.24)";
+          tag.style.color = "#ff9e91";
+          tag.textContent = "Uwaga LSO";
+        } else {
+          box.style.borderColor = "rgba(216, 178, 94, 0.35)";
+          tag.style.background = "rgba(216, 178, 94, 0.2)";
+          tag.style.color = "#f2d488";
+          tag.textContent = "Zadanie";
+        }
+      }
+
+      function updateUI() {
+        const finished = state.stepIdx >= STEPS.length;
+        const step = STEPS[Math.min(state.stepIdx, STEPS.length - 1)];
+
+        document.getElementById("hud-step").textContent = finished
+          ? `${STEPS.length} / ${STEPS.length} (Ukończono)`
+          : `${state.stepIdx + 1} / ${STEPS.length}`;
+        document.getElementById("hud-score").textContent = `${state.score}%`;
+
+        document.querySelectorAll("#phase-pills [data-phase]").forEach((el) => {
+          const p = Number(el.getAttribute("data-phase"));
+          const active = !finished && step.phase === p;
+          el.className = active
+            ? "px-3 py-1 rounded-lg text-xs font-semibold bg-[#d8b25e]/25 text-[#f2d488] border border-[#d8b25e]/40"
+            : "px-3 py-1 rounded-lg text-xs font-semibold bg-white/5 text-[#b7a892]";
+        });
+
+        const titleEl = document.getElementById("card-phase-title");
+        const badgeEl = document.getElementById("card-step-badge");
+        const instrEl = document.getElementById("card-instruction");
+        const ruleEl = document.getElementById("card-rule");
+
+        if (finished) {
+          titleEl.textContent = "Posługa ołtarza ukończona wzorcowo!";
+          badgeEl.textContent = "100%";
+          instrEl.textContent =
+            "Brawo! Poprawnie przygotowałeś ołtarz, podałeś wino i wodę, usłużyłeś przy Lavabo, zadzwoniłeś i uderzyłeś w gong zgodnie ze zwyczajem parafii oraz pomogłeś przy puryfikacji i zamknięciu tabernakulum.";
+          ruleEl.textContent = "Kliknij „Od nowa”, aby powtórzyć ćwiczenie lub włącz Sprawdzian LSO.";
+        } else {
+          titleEl.textContent = step.phaseTitle;
+          badgeEl.textContent = `Krok ${state.stepIdx + 1} / ${STEPS.length}`;
+          if (state.mode === "learn") {
+            instrEl.textContent = step.instruction;
+            ruleEl.textContent = step.rule;
+          } else {
+            instrEl.textContent =
+              "Tryb sprawdzianu: wykonaj właściwą czynność ministranta dla bieżącego momentu Mszy Świętej.";
+            ruleEl.textContent =
+              "Schemat parafii: Epikleza 3× dzwonki → Hostia 3× gong → 1. uklęknięcie 1× dzwonek → Kielich 3× gong → 2. uklęknięcie 2× dzwonki → Baranku Boży 3× dzwonki → Tabernakulum zamknięte 3× dzwonki.";
+          }
+        }
+      }
+
+      function performAction(act) {
+        const step = STEPS[state.stepIdx];
+        if (!step) return;
+
+        if (act !== step.expected) {
+          state.score = Math.max(0, state.score - 7);
+          setFeedback("To nie jest właściwa kolejność w tym momencie liturgii. Sprawdź schemat po prawej.", "err");
+          addLog("Błędna kolejność czynności — spróbuj ponownie.", false);
+          updateUI();
+          return;
+        }
+
+        // Animacje przemieszczania naczyń i ministrantów dla każdego kroku
+        if (act === "bring_chalice") {
+          state.kneeling = false;
+          state.priestKneeling = false;
+          state.s1Target.set(0.65, 0, -1.35);
+          state.chaliceTarget.set(-1.15, 1.07, -1.25);
+          document.getElementById("hud-pos").textContent = "Z prawej strony ołtarza";
+          document.getElementById("hud-hands").textContent = "Kielich rozłożony na ołtarzu";
+          setFeedback("Przyniesiono kielich z korporałem, puryfikaterzem, pateną i palką na ołtarz.", "ok");
+          addLog("Zaniesiono kielich i bieliznę kielichową na ołtarz.", true);
+        } else if (act === "bring_host") {
+          state.s2Target.set(0.85, 0, -0.85);
+          state.cibTarget.set(-1.62, 1.07, -1.25);
+          document.getElementById("hud-hands").textContent = "Puszka z hostiami na ołtarzu";
+          setFeedback("Podano naczynie z chlebem do konsekracji.", "ok");
+          addLog("Podano puszkę z hostiami celebransowi.", true);
+        } else if (act === "serve_wine") {
+          state.s1Target.set(0.65, 0, -1.35);
+          state.wineTarget.set(-0.55, 1.18, -1.25);
+          document.getElementById("hud-hands").textContent = "Ampułka z winem podana";
+          setFeedback("Podano ampułkę z winem (uszkiem w stronę celebransa).", "ok");
+          addLog("Podano ampułkę z winem jako pierwszą.", true);
+        } else if (act === "serve_water") {
+          state.waterTarget.set(-0.35, 1.18, -1.25);
+          document.getElementById("hud-hands").textContent = "Ampułka z wodą podana + skłon";
+          setFeedback("Podano ampułkę z wodą i oddano skłon głowy.", "ok");
+          addLog("Podano ampułkę z wodą.", true);
+        } else if (act === "return_credenza") {
+          state.s1Target.set(1.55, 0, -0.55);
+          state.wineTarget.set(2.15, 1.07, 0.12);
+          state.waterTarget.set(2.48, 1.07, 0.12);
+          document.getElementById("hud-pos").textContent = "Przy kredensie";
+          document.getElementById("hud-hands").textContent = "Zestaw Lavabo w rękach";
+          setFeedback("Ampułki odłożone na kredens. Teraz podejdź z zestawem Lavabo.", "ok");
+          addLog("Odłożono ampułki na kredens.", true);
+        } else if (act === "serve_lavabo") {
+          state.s1Target.set(0.65, 0, -1.35);
+          state.s2Target.set(0.85, 0, -0.85);
+          state.lavaboTarget.set(0.15, 1.12, -1.25);
+          document.getElementById("hud-pos").textContent = "Przy ołtarzu (Lavabo)";
+          document.getElementById("hud-hands").textContent = "Dzbanuszek, tacka i ręczniczek";
+          setFeedback("Usłużono przy Lavabo: polano dłonie kapłana wodą i podano ręczniczek.", "ok");
+          addLog("Wykonano obmycie rąk (Lavabo).", true);
+          setTimeout(() => {
+            state.lavaboTarget.set(2.3, 0.96, 0.58);
+          }, 1800);
+        } else if (act === "go_steps") {
+          state.s1Target.set(-0.35, 0, 1.45);
+          state.s2Target.set(0.45, 0, 1.45);
+          state.kneeling = true;
+          document.getElementById("hud-pos").textContent = "Klęczą przed stopniami (przy dzwonkach i gongu)";
+          document.getElementById("hud-hands").textContent = "Dzwonki i gong gotowe";
+          setFeedback("Ministranci uklękli przed stopniami ołtarza przy dzwonkach i gongu.", "ok");
+          addLog("Uklęknięto przed stopniami ołtarza.", true);
+        } else if (act === "ring_epiclesis") {
+          playBellSound(3);
+          setFeedback("🔔🔔🔔 Zadzwoniono 3× dzwonkami na Epiklezę!", "ok");
+          addLog("Epikleza: 3× dzwonki.", true);
+        } else if (act === "gong_host") {
+          state.priestKneeling = false;
+          playGongSound(3);
+          setFeedback("🟡🟡🟡 Uderzono 3× w GONG przy podniesieniu Hostii!", "ok");
+          addLog("Podniesienie Hostii: 3× gong.", true);
+        } else if (act === "ring_genuflect_1") {
+          state.priestKneeling = true;
+          playBellSound(1);
+          setFeedback("🔔 Zadzwoniono 1× dzwonkiem przy 1. uklęknięciu celebransa!", "ok");
+          addLog("1. uklęknięcie po Hostii: 1× dzwonek.", true);
+        } else if (act === "gong_chalice") {
+          state.priestKneeling = false;
+          playGongSound(3);
+          setFeedback("🟡🟡🟡 Uderzono 3× w GONG przy podniesieniu Kielicha!", "ok");
+          addLog("Podniesienie Kielicha: 3× gong.", true);
+        } else if (act === "ring_genuflect_2") {
+          state.priestKneeling = true;
+          playBellSound(2);
+          setFeedback("🔔🔔 Zadzwoniono 2× dzwonkami przy 2. uklęknięciu celebransa!", "ok");
+          addLog("2. uklęknięcie po Kielichu: 2× dzwonki.", true);
+        } else if (act === "ring_agnus") {
+          state.priestKneeling = false;
+          playBellSound(3);
+          setFeedback("🔔🔔🔔 Zadzwoniono 3× dzwonkami po całym „Baranku Boży...”!", "ok");
+          addLog("Po całym „Baranku Boży”: 3× dzwonki.", true);
+        } else if (act === "purification") {
+          state.kneeling = false;
+          state.s1Target.set(1.55, 0, -0.55);
+          state.s2Target.set(1.75, 0, 0.15);
+          state.chaliceTarget.set(2.25, 0.96, -1.05);
+          state.cibTarget.set(-1.15, 1.35, -3.55);
+          state.priestTarget.set(-1.15, 0, -2.95);
+          document.getElementById("hud-pos").textContent = "Przy kredensie (po puryfikacji)";
+          document.getElementById("hud-hands").textContent = "Kielich na kredensie, puszka w tabernakulum";
+          setFeedback("Puryfikacja zakończona — kielich odniesiony na kredens, a Najświętszy Sakrament niesiony do tabernakulum.", "ok");
+          addLog("Puryfikacja i odniesienie kielicha na kredens.", true);
+        } else if (act === "ring_tabernacle") {
+          state.priestKneeling = true;
+          playBellSound(3);
+          document.getElementById("hud-hands").textContent = "Tabernakulum zamknięte • Ksiądz klęka";
+          setFeedback("🔔🔔🔔 Tabernakulum zamknięte, ksiądz uklęknął — zadzwoniono 3× dzwonkami!", "ok");
+          addLog("Po Komunii (zamknięcie tabernakulum i uklęknięcie księdza): 3× dzwonki.", true);
+        }
+
+        state.stepIdx++;
+        updateUI();
+      }
+
+      function restartSim() {
+        state.stepIdx = 0;
+        state.score = 100;
+        state.kneeling = false;
+        state.priestKneeling = false;
+        state.priestTarget.set(-1.15, 0, -2.45);
+        state.s1Target.set(1.55, 0, -0.55);
+        state.s2Target.set(1.75, 0, 0.15);
+        state.chaliceTarget.set(2.25, 0.96, -1.05);
+        state.cibTarget.set(2.45, 0.96, -0.35);
+        state.wineTarget.set(2.15, 1.07, 0.12);
+        state.waterTarget.set(2.48, 1.07, 0.12);
+        state.lavaboTarget.set(2.3, 0.96, 0.58);
+        document.getElementById("log-list").innerHTML = "";
+        document.getElementById("hud-pos").textContent = "Przy kredensie";
+        document.getElementById("hud-hands").textContent = "Gotowi do posługi";
+        setFeedback("Rozpoczęto ćwiczenie od początku. Wykonaj pierwszy krok przygotowania darów.", "info");
+        updateUI();
+      }
+
+      // Przyciski UI
+      document.getElementById("mode-learn").addEventListener("click", () => {
+        state.mode = "learn";
+        document.getElementById("mode-learn").classList.add("green-active");
+        document.getElementById("mode-exam").classList.remove("green-active");
+        updateUI();
+      });
+      document.getElementById("mode-exam").addEventListener("click", () => {
+        state.mode = "exam";
+        document.getElementById("mode-exam").classList.add("green-active");
+        document.getElementById("mode-learn").classList.remove("green-active");
+        updateUI();
+      });
+
+      document.getElementById("cam-altar").addEventListener("click", () => setCamera("altar"));
+      document.getElementById("cam-credenza").addEventListener("click", () => setCamera("credenza"));
+      document.getElementById("cam-steps").addEventListener("click", () => setCamera("steps"));
+      document.getElementById("btn-restart").addEventListener("click", restartSim);
+      document.getElementById("btn-test-bell").addEventListener("click", () => playBellSound(3));
+      document.getElementById("btn-test-gong").addEventListener("click", () => playGongSound(3));
+
+      document.querySelectorAll("[data-action]").forEach((btn) => {
+        btn.addEventListener("click", () => performAction(btn.getAttribute("data-action")));
+      });
+
+      function resizeRenderer() {
+        const w = Math.max(300, container.clientWidth);
+        const h = Math.max(240, container.clientHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+      window.addEventListener("resize", resizeRenderer);
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, clock.getDelta());
+        const lerpSpeed = Math.min(1, dt * 5.2);
+
+        priest.position.lerp(state.priestTarget, lerpSpeed);
+        server1.position.lerp(state.s1Target, lerpSpeed);
+        server2.position.lerp(state.s2Target, lerpSpeed);
+        chaliceSet.position.lerp(state.chaliceTarget, lerpSpeed);
+        ciboriumMesh.position.lerp(state.cibTarget, lerpSpeed);
+        wineCruet.position.lerp(state.wineTarget, lerpSpeed);
+        waterCruet.position.lerp(state.waterTarget, lerpSpeed);
+        lavaboGroup.position.lerp(state.lavaboTarget, lerpSpeed);
+
+        const targetScaleY = state.kneeling ? 0.68 : 1.0;
+        server1.scale.y += (targetScaleY - server1.scale.y) * lerpSpeed;
+        server2.scale.y += (targetScaleY - server2.scale.y) * lerpSpeed;
+
+        const priestScaleY = state.priestKneeling ? 0.72 : 1.0;
+        priest.scale.y += (priestScaleY - priest.scale.y) * lerpSpeed;
+
+        if (state.bellShake > 0) {
+          state.bellShake = Math.max(0, state.bellShake - dt * 2.4);
+          bellsGroup.rotation.z = Math.sin(performance.now() * 0.04) * 0.18 * state.bellShake;
+        } else {
+          bellsGroup.rotation.z = 0;
+        }
+
+        if (state.gongShake > 0) {
+          state.gongShake = Math.max(0, state.gongShake - dt * 1.4);
+          gongDisc.rotation.z = Math.sin(performance.now() * 0.025) * 0.14 * state.gongShake;
+        } else {
+          gongDisc.rotation.z = 0;
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        resizeRenderer();
+        setCamera("altar");
+        restartSim();
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
