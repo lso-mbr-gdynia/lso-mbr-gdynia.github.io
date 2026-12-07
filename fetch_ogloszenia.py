@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Pobiera dane ze strony parafii (ogłoszenia, aktualności, godziny Mszy) do plików JSON w głównym katalogu."""
+import datetime as dt
 import json, os, re, sys, urllib.request, xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from html import unescape
@@ -132,11 +133,76 @@ def notify(title, body):
 def save(name, data):
     open(name, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
 
+# ── CZYTANIA: paulus.org.pl, wklejane do zamkniętej bazy (readings), nigdy nie nadpisują wpisu admina ──
+READ_BASE = "https://www.paulus.org.pl/czytania?data="
+READ_DAYS_AHEAD = 4  # dziś + tyle kolejnych dni naprzód
+READ_HEADERS = ["PIERWSZE CZYTANIE", "DRUGIE CZYTANIE", "PSALM RESPONSORYJNY", "ŚPIEW PRZED EWANGELIĄ", "EWANGELIA"]
+READ_DIV = re.compile(r'<div[^>]*style="[^"]*text-align:\s*justify[^"]*"[^>]*>(.*?)</div>', re.S | re.I)
+
+def _read_ref(line):
+    m = re.search(r"\(([^)]*)\)\s*$", line)
+    return m.group(1).strip() if m else ""
+
+def _read_core(line):
+    return re.sub(r"\s*\([^)]*\)\s*$", "", line).strip().upper()
+
+def reading_for(day):
+    """day: datetime.date. Zwraca słownik sekcja -> {ref, text} albo rzuca wyjątek, jeśli strony nie da się rozpoznać."""
+    url = READ_BASE + f"{day.year}-{day.month}-{day.day}"
+    html = get(url, f"czytania-{day.isoformat()}.htm").decode("utf-8", "replace")
+    m = READ_DIV.search(html)
+    if not m: raise ValueError("nie znaleziono bloku czytań na stronie (zmieniła się struktura?)")
+    body = re.sub(r"(?i)<br\s*/?>", "\n", m.group(1))
+    body = re.sub(r"<[^>]+>", "", body)
+    lines = [clean(unescape(x)) for x in body.split("\n")]
+    lines = [x for x in lines if x]
+    sections, cur = {}, None
+    for ln in lines:
+        core = _read_core(ln)
+        if core in READ_HEADERS:
+            cur = core; sections[cur] = {"ref": _read_ref(ln), "text": []}
+        elif cur:
+            sections[cur]["text"].append(ln)
+    for v in sections.values(): v["text"] = "\n".join(v["text"])
+    if "EWANGELIA" not in sections or "PIERWSZE CZYTANIE" not in sections:
+        raise ValueError("brak kluczowych sekcji (czytanie/Ewangelia) w odpowiedzi strony")
+    return sections
+
+def format_reading(sections):
+    parts = []
+    for key in READ_HEADERS:
+        if key not in sections: continue
+        s = sections[key]
+        head = key + (f" ({s['ref']})" if s["ref"] else "")
+        parts.append(head + "\n" + s["text"])
+    return "\n\n".join(parts)[:19000]
+
+def czytania():
+    """Pobiera czytania na dziś i kilka kolejnych dni; wstawia do bazy tylko tam, gdzie admin jeszcze nic nie wpisał
+    (ignore-duplicates - ręczny wpis w aplikacji zawsze wygrywa i nigdy nie jest nadpisywany)."""
+    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not key: print("POMINIĘTO czytania: brak sekretu SUPABASE_SERVICE_KEY"); return
+    h = {"apikey": key, "Content-Type": "application/json", "Prefer": "resolution=ignore-duplicates,return=minimal"}
+    if key.startswith("eyJ"): h["Authorization"] = "Bearer " + key
+    today, errs, ok_n = dt.date.today(), [], 0
+    for i in range(READ_DAYS_AHEAD):
+        d = today + dt.timedelta(days=i)
+        try:
+            body = format_reading(reading_for(d))
+            urllib.request.urlopen(urllib.request.Request(SB_URL + "/rest/v1/readings?on_conflict=day",
+                data=json.dumps([{"day": d.isoformat(), "body": body}]).encode(), headers=h, method="POST"), timeout=30)
+            ok_n += 1
+        except Exception as e:
+            errs.append(f"{d.isoformat()}: {str(e)[:120]}")
+    if not ok_n: raise RuntimeError("; ".join(errs) or "nie udało się pobrać żadnego dnia")
+    if errs: print("UWAGA czytania - część dni nie pobrana:", "; ".join(errs))
+
 def main():
     ok, fail = 0, 0
     jobs = [(n, lambda u=u, n=n: feed(u, n.replace(".json", ".xml")), True) for n, u in FEEDS.items()]
     jobs.append(("nabozenstwa.json", lambda: masses(PAGE, "nabozenstwa.html"), True))
     jobs.append(("intencje (baza)", intentions, False))
+    jobs.append(("czytania (baza)", czytania, False))
     for name, f, to_file in jobs:
         try:
             d = f()
