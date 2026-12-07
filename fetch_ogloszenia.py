@@ -112,7 +112,7 @@ def save(name, data):
     open(name, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
 
 def main():
-    ok = 0
+    ok, fail = 0, 0
     jobs = [(n, lambda u=u, n=n: feed(u, n.replace(".json", ".xml")), True) for n, u in FEEDS.items()]
     jobs.append(("nabozenstwa.json", lambda: masses(PAGE, "nabozenstwa.html"), True))
     jobs.append(("intencje (baza)", intentions, False))
@@ -129,7 +129,9 @@ def main():
                     try: notify("Nowe ogłoszenia parafialne", d[0]["title"])
                     except Exception as e: print("BŁĄD powiadomienia -", e)
             ok += 1; print("OK", name)
-        except Exception as e: print("BŁĄD", name, "-", e)
-    if not ok: sys.exit("Nic nie udało się pobrać.")
+        except Exception as e:
+            fail += 1; msg = str(e).replace("\n", " ")[:300]
+            print("BŁĄD", name, "-", msg); print(f"::error title=Nie udało się pobrać: {name}::{msg}")
+    if not ok or fail: sys.exit(1)
 
 if __name__ == "__main__": main()

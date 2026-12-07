@@ -686,7 +686,7 @@ if(tab==='d'){document.getElementById('app').insertAdjacentHTML('beforeend',dziH
 <script>
 /* OGŁOSZENIA PARAFIALNE: wczytuje ogloszenia.json (plik odświeża harmonogram GitHub Actions) */
 let AG=null,agBusy=false;BG.a=BG.s2;HT.a=['Ogłoszenia parafialne','Co nowego w parafii'];
-function agLoad(){fetch('ogloszenia.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{AG=d}).catch(()=>{AG=false}).then(()=>draw())}
+function agLoad(){jget('ogloszenia.json').then(d=>{AG=d}).catch(()=>{AG=false}).then(()=>draw())}
 function agHtml(){if(AG===null){if(!agBusy){agBusy=true;agLoad()}return '<p class="note">Wczytuję ogłoszenia…</p>'}
 if(!AG||!AG.length)return '<p class="note">Ogłoszenia pojawią się po pierwszym pobraniu ze strony parafii.</p>';
 return AG.map((p,i)=>`<details class="card" style="min-height:0;text-align:left"${i?'':' open'}><summary style="cursor:pointer;font-weight:700">${esc(p.title)}</summary><div class="note" style="margin:4px 0;text-align:left">${new Date(p.date).toLocaleDateString('pl-PL')}</div><ol style="margin:8px 0;padding-left:22px;text-align:left">${p.items.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ol><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--acc)">Otwórz na stronie parafii</a></details>`).join('')+'<p class="note" style="font-size:12px">Źródło: strona parafii mbrozancowa.pl, odświeżane automatycznie.</p>'}
@@ -716,10 +716,12 @@ d.querySelector('#asw').onclick=()=>acAuth(!reg);
 g.onclick=async()=>{const lg=d.querySelector('#alg').value.trim().toLowerCase(),pw=d.querySelector('#apw').value,nm=reg?d.querySelector('#anm').value.trim():'';
 if(!/^[a-z0-9_.-]{3,20}$/.test(lg))return er('Login: 3-20 znaków, małe litery, cyfry lub _ . -');if(!/^\d{6}$/.test(pw))return er('PIN musi mieć dokładnie 6 cyfr.');if(reg&&(!nm||!r))return er('Wpisz imię i wybierz stopień.');
 g.disabled=true;er('');try{if(reg){const x=await sba('signup',{email:lg+AC_MAIL,password:pw});if(!x.access_token)throw new Error('Rejestracja wymaga potwierdzenia e-mail (wyłącz Confirm email w Supabase).');acSetSes(x);
-await sbr('POST','profiles',{id:SES.uid,login:lg,name:nm,rank:r.toLowerCase(),status:'pending'})}else acSetSes(await sba('token?grant_type=password',{email:lg+AC_MAIL,password:pw}));
+await sbr('POST','profiles',{id:SES.uid,login:lg,name:nm,rank:r.toLowerCase(),status:'pending'});pushReg()}else acSetSes(await sba('token?grant_type=password',{email:lg+AC_MAIL,password:pw}));
 await acLoadMe();if(ME.status==='approved'){d.remove();await acAfter()}else acGate()}catch(e){er(acTr(e.message));g.disabled=false}}}
-function acPend(){const d=acOv('<div id="apend" style="color:#fff;text-align:center;margin-bottom:14px">Cześć, '+esc(ME.name)+'!<br>Twoje konto czeka na zatwierdzenie przez ceremoniarza. Zajrzyj tu później.</div><button id="stg">Sprawdź ponownie</button><button id="aout" style="'+acLk+'">Wyloguj</button>');
-const chk=async()=>{try{await acLoadMe();if(ME.status==='approved')acGate()}catch(e){}};d.querySelector('#stg').onclick=chk;d.querySelector('#aout').onclick=acLogout;
+async function pushReg(){try{await acRefresh();await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({event:'registered'})})}catch(e){}}
+async function pushTo(to,title,body,url){try{await acRefresh();await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({to,title,body,url:url||'./'})})}catch(e){}}
+function acPend(){const d=acOv('<div id="apend" style="color:#fff;text-align:center;margin-bottom:14px">Cześć, '+esc(ME.name)+'!<br>Twoje konto czeka na zatwierdzenie przez ceremoniarza. Zajrzyj tu później.</div><button id="stg">Sprawdź ponownie</button><button id="apw" style="'+acLk+'">🔔 Powiadom mnie o zatwierdzeniu</button><button id="aout" style="'+acLk+'">Wyloguj</button>');
+const chk=async()=>{try{await acLoadMe();if(ME.status==='approved')acGate()}catch(e){}};d.querySelector('#stg').onclick=chk;d.querySelector('#apw').onclick=async()=>{await pwToggle();const b=d.querySelector('#apw');if(b)b.textContent=Notification.permission==='granted'?'🔔 Powiadomienia włączone':'🔔 Powiadom mnie o zatwierdzeniu'};d.querySelector('#aout').onclick=acLogout;
 clearInterval(acT);acT=setInterval(()=>{if(!document.getElementById('apend'))clearInterval(acT);else chk()},20000)}
 function acWelcome(){const d=acOv('<div style="text-align:center;color:#fff;font-size:20px">Cześć, '+esc(ME.name)+'!</div><div style="text-align:center;color:var(--mut);margin:4px 0 16px">'+PROF.r+'</div><button id="stg">Wejdź</button><button id="aout" style="'+acLk+'">To nie ja: wyloguj</button>');
 d.querySelector('#aout').onclick=acLogout;d.querySelector('#stg').onclick=async()=>{d.remove();await acAfter()}}
@@ -742,7 +744,7 @@ h+='<h2 style="font:700 18px Georgia,serif;margin:14px 0 6px">Członkowie ('+me.
 h+=me.map(u=>{const g=gm[u.id]||{},T=Object.values(g.s||{}).reduce((a,x)=>a+(x[0]||0),0);return card(u,'<div class="note" style="margin:4px 0;text-align:left">Poprawne odpowiedzi: '+T+' · najdłuższa seria: '+((g.k&&g.k.b)||0)+'</div><div class="row" style="align-items:center">'+sel(u)+(u.id===ME.id?'':'<button class="btn" data-del="'+u.id+'" style="text-align:center">Usuń</button>')+'</div>')}).join('');return h}
 async function admAct(f){try{await f()}catch(e){alert(e.message)}ADM=null;admBusy=false;draw()}
 function admWire(){const a=document.getElementById('app'),q=s=>a.querySelectorAll(s);
-q('[data-ok]').forEach(b=>b.onclick=()=>admAct(()=>sbr('PATCH','profiles?id=eq.'+b.dataset.ok,{status:'approved',rank:a.querySelector('select[data-rk="'+b.dataset.ok+'"]').value})));
+q('[data-ok]').forEach(b=>b.onclick=()=>admAct(async()=>{await sbr('PATCH','profiles?id=eq.'+b.dataset.ok,{status:'approved',rank:a.querySelector('select[data-rk="'+b.dataset.ok+'"]').value});pushTo([b.dataset.ok],'Konto zatwierdzone ✅','Witaj w LSO MBR Gdynia! Możesz już korzystać z aplikacji.','./')}));
 q('select[data-rk]').forEach(s=>s.onchange=()=>{if(!a.querySelector('[data-ok="'+s.dataset.rk+'"]'))admAct(()=>sbr('PATCH','profiles?id=eq.'+s.dataset.rk,{rank:s.value}))});
 q('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Usunąć ten profil razem z kontem?'))admAct(()=>sbr('POST','rpc/admin_delete_member',{target:b.dataset.del}))});
 const r=document.getElementById('admr');if(r)r.onclick=()=>{ADM=null;admBusy=false;draw()}}
@@ -771,7 +773,7 @@ a.querySelectorAll('[data-lp]').forEach(d=>d.onclick=()=>{if(confirm('Usunąć t
 <script>
 /* INFO: przełącznik Ogłoszenia / Aktualności / Msze (pliki JSON odświeża harmonogram GitHub Actions) */
 let infTab='o',AK=null,akBusy=false,NB=null,nbBusy=false;
-const jget=f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject());
+const jget=f=>fetch('https://raw.githubusercontent.com/4D1ks0nn/lso-mbr/main/'+f+'?t='+Math.floor(Date.now()/60000),{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()));
 function psHtml(L,empty){if(!L||!L.length)return '<p class="note">'+empty+'</p>';
 return L.map((p,i)=>`<details class="card" style="min-height:0;text-align:left"${i?'':' open'}><summary style="cursor:pointer;font-weight:700">${esc(p.title)}</summary><div class="note" style="margin:4px 0;text-align:left">${new Date(p.date).toLocaleDateString('pl-PL')}</div>${p.items.map(t=>`<p style="margin:6px 0;text-align:left">${esc(t)}</p>`).join('')}<a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--acc)">Otwórz na stronie parafii</a></details>`).join('')+'<p class="note" style="font-size:12px">Źródło: strona parafii mbrozancowa.pl, odświeżane automatycznie.</p>'}
 function akHtml(){if(AK===null){if(!akBusy){akBusy=true;jget('aktualnosci.json').then(d=>{AK=d}).catch(()=>{AK=false}).then(()=>draw())}return '<p class="note">Wczytuję…</p>'}
@@ -814,7 +816,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 const pwB64=s=>{const b=(s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(b),c=>c.charCodeAt(0))};
 async function notifyPush(title,body,url){try{await acRefresh();const r=await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({title,body,url:url||'./?tab=a'})});return await r.json()}catch(e){return{error:e.message==='Failed to fetch'?'Failed to fetch: funkcja send-push jest niedostępna (sprawdź nazwę i wdrożenie) albo ma włączone Verify JWT':e.message}}}
 document.body.insertAdjacentHTML('beforeend','<button id="pwbell" hidden aria-label="Powiadomienia" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:106px;z-index:70;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 85%,transparent);color:var(--fg);font-size:18px;cursor:pointer">🔕</button>');
-async function pwRefresh(){const b=document.getElementById('pwbell');if(!b)return;const show=!!(ME&&ME.status==='approved');b.hidden=!show;if(!show)return;let on=false;
+async function pwRefresh(){const b=document.getElementById('pwbell');if(!b)return;const show=!!(ME&&(ME.status==='approved'||ME.status==='pending')&&!document.getElementById('apend'));b.hidden=!show;if(!show)return;let on=false;
 try{if(pwSupported){const r=await navigator.serviceWorker.getRegistration();on=!!(r&&await r.pushManager.getSubscription())&&Notification.permission==='granted'}}catch(e){}b.textContent=on?'🔔':'🔕';if(on&&Date.now()>(window.pwNext||0)){window.pwNext=Date.now()+60000;pwSave().then(()=>{window.pwNext=Infinity}).catch(()=>{})}}
 async function pwSave(){const r=await navigator.serviceWorker.getRegistration(),sub=r&&await r.pushManager.getSubscription();if(!sub)return;const j=sub.toJSON();
 await sbr('POST','push_subs?on_conflict=endpoint',{endpoint:j.endpoint,user_id:ME.id,p256dh:j.keys.p256dh,auth:j.keys.auth},{Prefer:'resolution=merge-duplicates,return=minimal'})}
