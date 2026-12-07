@@ -777,7 +777,7 @@ a.querySelectorAll('[data-lp]').forEach(d=>d.onclick=()=>{if(confirm('Usunąć t
 <script>
 /* INFO: przełącznik Ogłoszenia / Aktualności / Msze (pliki JSON odświeża harmonogram GitHub Actions) */
 let infTab='o',AK=null,akBusy=false,NB=null,nbBusy=false;
-const jget=f=>fetch('https://raw.githubusercontent.com/4D1ks0nn/lso-mbr/main/'+f+'?t='+Math.floor(Date.now()/60000),{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()));
+const jget=f=>fetch('https://raw.githubusercontent.com/lso-mbr-gdynia/lso-mbr-gdynia.github.io/main/'+f+'?t='+Math.floor(Date.now()/60000),{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()));
 function psHtml(L,empty){if(!L||!L.length)return '<p class="note">'+empty+'</p>';
 return L.map((p,i)=>`<details class="card" style="min-height:0;text-align:left"${i?'':' open'}><summary style="cursor:pointer;font-weight:700">${esc(p.title)}</summary><div class="note" style="margin:4px 0;text-align:left">${new Date(p.date).toLocaleDateString('pl-PL')}</div>${p.items.map(t=>`<p style="margin:6px 0;text-align:left">${esc(t)}</p>`).join('')}<a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--acc)">Otwórz na stronie parafii</a></details>`).join('')+'<p class="note" style="font-size:12px">Źródło: strona parafii mbrozancowa.pl, odświeżane automatycznie.</p>'}
 function akHtml(){if(AK===null){if(!akBusy){akBusy=true;jget('aktualnosci.json').then(d=>{AK=d}).catch(()=>{AK=false}).then(()=>draw())}return '<p class="note">Wczytuję…</p>'}
