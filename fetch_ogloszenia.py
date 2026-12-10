@@ -163,7 +163,7 @@ def save(name, data):
 
 # ── CZYTANIA: paulus.org.pl, wklejane do zamkniętej bazy (readings), nigdy nie nadpisują wpisu admina ──
 READ_BASE = "https://www.paulus.org.pl/czytania?data="
-READ_DAYS_AHEAD = 4  # dziś + tyle kolejnych dni naprzód
+READ_DAYS_AHEAD = 9  # dziś + 8 dni: w niedzielę są już czytania na następną niedzielę
 READ_HEADERS = ["PIERWSZE CZYTANIE", "DRUGIE CZYTANIE", "PSALM RESPONSORYJNY", "ŚPIEW PRZED EWANGELIĄ", "EWANGELIA"]
 READ_DIV = re.compile(r'<div[^>]*style="[^"]*text-align:\s*justify[^"]*"[^>]*>(.*?)</div>', re.S | re.I)
 
@@ -213,8 +213,17 @@ def czytania():
     h = {"apikey": key, "Content-Type": "application/json", "Prefer": "resolution=ignore-duplicates,return=minimal"}
     if key.startswith("eyJ"): h["Authorization"] = "Bearer " + key
     today, errs, ok_n = dt.date.today(), [], 0
+    have = set()
+    try:  # dni, które już są w bazie (z poprzednich uruchomień albo wpisane przez admina), pomijamy: mniej zapytań do paulus.org.pl
+        r = urllib.request.urlopen(urllib.request.Request(SB_URL + "/rest/v1/readings?select=day&day=gte." + today.isoformat(),
+            headers={k: v for k, v in h.items() if k != "Prefer"}), timeout=30)
+        have = {x["day"] for x in json.loads(r.read().decode() or "[]")}
+    except Exception as e:
+        print("UWAGA czytania: nie udało się sprawdzić istniejących dni -", str(e)[:120])
     for i in range(READ_DAYS_AHEAD):
         d = today + dt.timedelta(days=i)
+        if d.isoformat() in have:
+            ok_n += 1; continue
         try:
             body = format_reading(reading_for(d))
             urllib.request.urlopen(urllib.request.Request(SB_URL + "/rest/v1/readings?on_conflict=day",
