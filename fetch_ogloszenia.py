@@ -122,13 +122,13 @@ def intentions():
     if key.startswith("eyJ"): h["Authorization"] = "Bearer " + key
     urllib.request.urlopen(urllib.request.Request(SB_URL + "/rest/v1/intentions?on_conflict=id", data=json.dumps(rows).encode(), headers=h, method="POST"), timeout=30)
 
-def notify(title, body, url="./?tab=a"):
+def notify(title, body, url="./?tab=a", to=None):
     """Wysyła powiadomienie do członków (przez funkcję w Supabase). Bez sekretu PUSH_SECRET nic nie robi."""
-    if os.environ.get("DRY"): print("POWIADOMIENIE:", title, "|", body); return
+    if os.environ.get("DRY"): print("POWIADOMIENIE:", title, "|", body, "| do:", to or "wszyscy"); return
     secret = os.environ.get("PUSH_SECRET", "").strip()
     if not secret: return
     h = {"Content-Type": "application/json", "x-push-secret": secret}
-    urllib.request.urlopen(urllib.request.Request(SB_URL + "/functions/v1/send-push", data=json.dumps({"title": title, "body": body, "url": url}).encode(), headers=h, method="POST"), timeout=30)
+    urllib.request.urlopen(urllib.request.Request(SB_URL + "/functions/v1/send-push", data=json.dumps({"title": title, "body": body, "url": url, **({"to": to} if to else {})}).encode(), headers=h, method="POST"), timeout=30)
 
 def reminders():
     """Przypomnienie dzień przed wydarzeniem LSO (raz na wydarzenie), tylko między 8:00 a 21:00 czasu polskiego."""
@@ -146,14 +146,29 @@ def reminders():
     f = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
     h = {"apikey": key, "Content-Type": "application/json"}
     if key.startswith("eyJ"): h["Authorization"] = "Bearer " + key
-    url = (SB_URL + "/rest/v1/events?select=id,title,starts_at,place&reminded=eq.false"
+    url = (SB_URL + "/rest/v1/events?select=id,title,starts_at,place,kind&reminded=eq.false"
            + "&starts_at=gt." + f(now) + "&starts_at=lte." + f(now + dt.timedelta(hours=26)))
     evs = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30).read() or b"[]")
     days = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
     for e in evs:
         t = dt.datetime.fromisoformat(e["starts_at"].replace("Z", "+00:00")).astimezone(pl)
         when = "Dziś" if t.date() == now.astimezone(pl).date() else "Jutro"
-        notify(f"📅 {when}: {e['title']}", f"{days[t.weekday()]}, godz. {t:%H:%M}" + (f" · {e['place']}" if e.get("place") else ""), "./?tab=a&inf=k")
+        kiedy = f"{days[t.weekday()]}, godz. {t:%H:%M}" + (f" · {e['place']}" if e.get("place") else "")
+        notify(f"📅 {when}: {e['title']}", kiedy, "./?tab=a&inf=k")
+        if e.get("kind") in ("liturgia", "spotkanie"):
+            # osobne przypomnienie dla każdego, kto ma funkcję albo coś przynosi
+            try:
+                ts = json.loads(urllib.request.urlopen(urllib.request.Request(
+                    SB_URL + f"/rest/v1/event_tasks?select=user_id,label,status&event_id=eq.{e['id']}&user_id=not.is.null",
+                    headers=h), timeout=30).read() or b"[]")
+                kto = {}
+                for x in ts:
+                    if x.get("status") != "no": kto.setdefault(x["user_id"], []).append(x["label"])
+                for uid, lab in kto.items():
+                    co = ("Twoja funkcja: " if e["kind"] == "liturgia" else "Przynosisz: ") + ", ".join(lab)
+                    notify(f"🕯️ {when}: {e['title']}", f"{co} · {kiedy}", "./?tab=a&inf=w", [uid])
+            except Exception as ex:
+                print("UWAGA przypomnienia funkcji:", str(ex)[:120])
         urllib.request.urlopen(urllib.request.Request(SB_URL + f"/rest/v1/events?id=eq.{e['id']}", data=b'{"reminded":true}',
                                headers={**h, "Prefer": "return=minimal"}, method="PATCH"), timeout=30)
     print("przypomnienia wysłane:", len(evs))
