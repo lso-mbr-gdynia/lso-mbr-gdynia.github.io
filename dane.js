@@ -433,7 +433,7 @@ const FI=[
 [/kropi|wod[aęy]/i,'woda','Niesiesz kropidło i wodę święconą.',['pokropienie','wod']],
 [/akolit/i,'ministrantoltarza','Pomagasz przy ołtarzu: dary, naczynia, Komunia.',['przygotowanie darów','przygotowanie ołtarza','komuni','puszk']],
 [/dzwon/i,'ministrantoltarza','Dzwonisz dzwonkami przy podniesieniu.',['dzwon','modlitwa eucharystyczna','błogosławieństwo najśw']],
-[/mszał/i,'mikrofon','Trzymasz mszał przed celebransem przy modlitwach.',['kolekta','modlitwa po komunii','modlitwa celebransa','modlitwa z miejsca','prefacj']],
+[/mszał/i,'lektor','Trzymasz mszał przed celebransem przy modlitwach.',['kolekta','modlitwa po komunii','modlitwa celebransa','modlitwa z miejsca','prefacj']],
 [/mitr/i,'ceremoniarz','Podajesz i przechowujesz mitrę biskupa.',[]],
 [/pastora/i,'ceremoniarz','Podajesz i przechowujesz pastorał biskupa.',[]],
 [/baldachim|monstran/i,'bozecialo','Służysz przy Najświętszym Sakramencie w procesji.',['procesj','najśw']],

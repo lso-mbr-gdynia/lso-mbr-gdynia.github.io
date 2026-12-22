@@ -76,3 +76,4 @@ body.czat{overflow:hidden}body.czat #app{height:100dvh;min-height:0;padding:calc
 svg.rys{width:100%;display:block;border-radius:20px;border:1px solid var(--linia)}g[data-a]{cursor:pointer}
 @media(max-height:480px){#app{padding-bottom:calc(var(--dol) + 92px)}}
 @media(prefers-reduced-motion:no-preference){.wej{animation:wej .18s ease-out}@keyframes wej{from{opacity:.4}}}
+.gl+.mut,.tyt+.mut,.gl+.sr+.mut{border-radius:20px;background:var(--karta);border:1px solid var(--linia);padding:14px 16px;color:var(--tekst2);font-size:15px}
