@@ -1,11 +1,11 @@
 /* WYGLĄD: kolory są na samej górze, resztę lepiej zostawić */
 :root{--tlo:#14100b;--karta:rgba(30,23,15,.88);--linia:#3a2f21;--linia2:#5a4623;--tekst:#f4ecd8;--tekst2:#d9cdb2;--cichy:#b9ab8d;--zloto:#e8b84a;--nazlocie:#1b1306;--zielen:#4fbf8a;--czerwien:#ffb3a7;--alarm:#c8283d;--u:calc(min(100vw,520px)/390);--gora:env(safe-area-inset-top,0px);--dol:env(safe-area-inset-bottom,0px);--s:Gelasio,Georgia,serif;--f:Inter,system-ui,-apple-system,sans-serif}
-@font-face{font-family:Inter;src:url(font/inter-pl.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0}
-@font-face{font-family:Inter;src:url(font/inter.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212}
-@font-face{font-family:Gelasio;src:url(font/gelasio-pl.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
-@font-face{font-family:Gelasio;src:url(font/gelasio.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC}
-@font-face{font-family:Gelasio;src:url(font/gelasio-i-pl.woff2) format("woff2");font-weight:500;font-style:italic;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
-@font-face{font-family:Gelasio;src:url(font/gelasio-i.woff2) format("woff2");font-weight:500;font-style:italic;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC}
+@font-face{font-family:Inter;src:url(inter-pl.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0}
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212}
+@font-face{font-family:Gelasio;src:url(gelasio-pl.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:Gelasio;src:url(gelasio.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC}
+@font-face{font-family:Gelasio;src:url(gelasio-i-pl.woff2) format("woff2");font-weight:500;font-style:italic;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:Gelasio;src:url(gelasio-i.woff2) format("woff2");font-weight:500;font-style:italic;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC}
 *{box-sizing:border-box}html{background:var(--tlo);-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--tlo);color:var(--tekst);font:400 15px/1.4 var(--f);-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 a{color:var(--zloto);text-decoration:none}button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.5}

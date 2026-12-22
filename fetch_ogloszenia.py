@@ -130,6 +130,34 @@ def notify(title, body, url="./?tab=a", to=None):
     h = {"Content-Type": "application/json", "x-push-secret": secret}
     urllib.request.urlopen(urllib.request.Request(SB_URL + "/functions/v1/send-push", data=json.dumps({"title": title, "body": body, "url": url, **({"to": to} if to else {})}).encode(), headers=h, method="POST"), timeout=30)
 
+def koleda(h, teraz):
+    """Przypomnienie o jutrzejszej (albo dzisiejszej) kolędzie: ministrantom i ks. Rafałowi, raz na dzień kolędy."""
+    def g(p): return json.loads(urllib.request.urlopen(urllib.request.Request(SB_URL + "/rest/v1/" + p, headers=h), timeout=30).read() or b"[]")
+    kto_z = {"rafal": "ks. Rafałem", "proboszcz": "ks. Proboszczem", "piotr": "ks. Piotrem"}
+    try:
+        dzis = teraz.date(); jutro = dzis + dt.timedelta(days=1)
+        dni = g(f"koleda_days?select=*,koleda_tasks(*)&reminded=eq.false&day=gte.{dzis}&day=lte.{jutro}")
+        if dni:
+            ludzie = {p["id"]: p for p in g("profiles?select=id,name,rank&status=eq.approved")}
+            ks = [p for p in ludzie.values() if p["rank"] == "ksiądz"]
+            rafal = next((p for p in ks if "rafa" in p["name"].lower()), ks[0] if len(ks) == 1 else None)
+        for d in dni:
+            kiedy = "Dziś" if d["day"] == str(dzis) else "Jutro"
+            gdzie = (d["area"] + ", " if d["area"] else "") + "zbiórka " + d["meet_at"] + (" " + d["place"][0].lower() + d["place"][1:] if d["place"] else "")
+            ida = [t for t in d["koleda_tasks"] if t["status"] != "no"]
+            for t in ida: notify(f"🏠 {kiedy} kolęda", f"Idziesz z {kto_z[t['priest']]}. {gdzie}.", "./?tab=a&inf=r", [t["user_id"]])
+            z = [ludzie[t["user_id"]]["name"] for t in ida if t["priest"] == "rafal" and t["user_id"] in ludzie]
+            if rafal and z: notify(f"🏠 {kiedy} kolęda", f"Z Księdzem: {', '.join(z)}. {gdzie}.", "./?tab=a&inf=r", [rafal["id"]])
+            urllib.request.urlopen(urllib.request.Request(SB_URL + f"/rest/v1/koleda_days?id=eq.{d['id']}", data=b'{"reminded":true}',
+                                   headers={**h, "Prefer": "return=minimal"}, method="PATCH"), timeout=30)
+        print("kolęda, przypomnienia:", len(dni))
+        for x in g(f"koleda_tasks?select=id,koleda_days!inner(day)&status=eq.no&sub_notified=is.null&koleda_days.day=gte.{dzis}"):
+            urllib.request.urlopen(urllib.request.Request(SB_URL + "/functions/v1/send-push",
+                data=json.dumps({"event": "koleda_sub", "task": x["id"]}).encode(), method="POST",
+                headers={"Content-Type": "application/json", "x-push-secret": os.environ["PUSH_SECRET"].strip()}), timeout=30)
+    except Exception as ex:
+        print("UWAGA kolęda (uruchom supabase_nowa_wersja.sql, jeśli jeszcze nie):", str(ex)[:120])
+
 def reminders():
     """Przypomnienie dzień przed wydarzeniem LSO (raz na wydarzenie), tylko między 8:00 a 21:00 czasu polskiego."""
     key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
@@ -146,7 +174,7 @@ def reminders():
     f = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
     h = {"apikey": key, "Content-Type": "application/json"}
     if key.startswith("eyJ"): h["Authorization"] = "Bearer " + key
-    url = (SB_URL + "/rest/v1/events?select=id,title,starts_at,place,kind&reminded=eq.false"
+    url = (SB_URL + "/rest/v1/events?select=*&reminded=eq.false"
            + "&starts_at=gt." + f(now) + "&starts_at=lte." + f(now + dt.timedelta(hours=26)))
     evs = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30).read() or b"[]")
     days = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
@@ -154,7 +182,22 @@ def reminders():
         t = dt.datetime.fromisoformat(e["starts_at"].replace("Z", "+00:00")).astimezone(pl)
         when = "Dziś" if t.date() == now.astimezone(pl).date() else "Jutro"
         kiedy = f"{days[t.weekday()]}, godz. {t:%H:%M}" + (f" · {e['place']}" if e.get("place") else "")
-        notify(f"📅 {when}: {e['title']}", kiedy, "./?tab=a&inf=k")
+        komu = e.get("audience")  # None = wszyscy; lista = tylko zaproszeni
+        if e.get("kind") == "zbiorka":
+            # kto odpowiedział „nie mogę”, nie dostaje przypomnienia
+            try:
+                od = json.loads(urllib.request.urlopen(urllib.request.Request(
+                    SB_URL + f"/rest/v1/event_answers?select=user_id&event_id=eq.{e['id']}&status=eq.no", headers=h), timeout=30).read() or b"[]")
+                nie = {x["user_id"] for x in od}
+                if nie:
+                    if komu is None:
+                        komu = [x["id"] for x in json.loads(urllib.request.urlopen(urllib.request.Request(
+                            SB_URL + "/rest/v1/profiles?select=id&status=eq.approved", headers=h), timeout=30).read() or b"[]")]
+                    komu = [u for u in komu if u not in nie]
+            except Exception as ex:
+                print("UWAGA odpowiedzi na zbiórkę:", str(ex)[:120])
+        if komu is None or komu:
+            notify(f"📅 {when}: {e['title']}", kiedy, "./?tab=a&inf=k", komu)
         if e.get("kind") in ("liturgia", "spotkanie"):
             # osobne przypomnienie dla każdego, kto ma funkcję albo coś przynosi
             try:
@@ -172,6 +215,7 @@ def reminders():
         urllib.request.urlopen(urllib.request.Request(SB_URL + f"/rest/v1/events?id=eq.{e['id']}", data=b'{"reminded":true}',
                                headers={**h, "Prefer": "return=minimal"}, method="PATCH"), timeout=30)
     print("przypomnienia wysłane:", len(evs))
+    koleda(h, now.astimezone(pl))
     # prośby o zastępstwo zgłoszone w nocy (treść układa funkcja send-push, każda idzie tylko raz)
     try:
         ts = json.loads(urllib.request.urlopen(urllib.request.Request(

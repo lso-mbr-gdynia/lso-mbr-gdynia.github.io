@@ -1,8 +1,8 @@
 // Praca bez internetu (ostatnio widziana wersja) i powiadomienia. Przy nowej wersji plików podbij numer V.
-const V = 'lso-nowa-1', PRE = 'lso-nowa-';
-const SHELL = ['./', 'styl.css?v=1', 'ustawienia.js', 'dane.js?v=1', 'app.js?v=1', 'manifest.webmanifest', 'icon-192.png', 'img/logo.png',
-  'font/inter.woff2', 'font/inter-pl.woff2', 'font/gelasio.woff2', 'font/gelasio-pl.woff2', 'font/gelasio-i.woff2', 'font/gelasio-i-pl.woff2',
-  'img/r-aspirant.webp', 'img/r-ministrant.webp', 'img/r-lektor.webp', 'img/r-ceremoniarz.webp', 'img/r-ksiadz.webp'];
+const V = 'lso-nowa-2', PRE = 'lso-nowa-';
+const SHELL = ['./', 'styl.css?v=2', 'ustawienia.js', 'dane.js?v=2', 'app.js?v=2', 'manifest.webmanifest', 'icon-192.png', 'logo.png',
+  'inter.woff2', 'inter-pl.woff2', 'gelasio.woff2', 'gelasio-pl.woff2', 'gelasio-i.woff2', 'gelasio-i-pl.woff2',
+  'r-aspirant.webp', 'r-ministrant.webp', 'r-lektor.webp', 'r-ceremoniarz.webp', 'r-ksiadz.webp'];
 const WAIT = 4000; // przy słabym zasięgu po 4 s pokazujemy zapisaną wersję, a nowa pobiera się w tle
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
