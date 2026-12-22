@@ -172,6 +172,18 @@ def reminders():
         urllib.request.urlopen(urllib.request.Request(SB_URL + f"/rest/v1/events?id=eq.{e['id']}", data=b'{"reminded":true}',
                                headers={**h, "Prefer": "return=minimal"}, method="PATCH"), timeout=30)
     print("przypomnienia wysłane:", len(evs))
+    # prośby o zastępstwo zgłoszone w nocy (treść układa funkcja send-push, każda idzie tylko raz)
+    try:
+        ts = json.loads(urllib.request.urlopen(urllib.request.Request(
+            SB_URL + "/rest/v1/event_tasks?select=id,events!inner(starts_at)&status=eq.no&sub_notified=is.null&events.starts_at=gt." + f(now),
+            headers=h), timeout=30).read() or b"[]")
+        for x in ts:
+            urllib.request.urlopen(urllib.request.Request(SB_URL + "/functions/v1/send-push",
+                data=json.dumps({"event": "substitute", "task": x["id"]}).encode(), method="POST",
+                headers={"Content-Type": "application/json", "x-push-secret": os.environ["PUSH_SECRET"].strip()}), timeout=30)
+        print("prośby o zastępstwo:", len(ts))
+    except Exception as ex:
+        print("UWAGA zastępstwa:", str(ex)[:120])
 
 def save(name, data):
     open(name, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")

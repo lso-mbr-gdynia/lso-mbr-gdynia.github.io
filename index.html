@@ -389,7 +389,7 @@ function homeHtml(){document.documentElement.style.setProperty('--pg','url('+STB
 document.getElementById('app').innerHTML='<div class="card" style="min-height:0;text-align:center"><div class="a" style="font-size:24px">Cześć, '+esc(PROF.n)+'!</div><div class="q" style="font-size:15px;margin-top:8px">Twój stopień: '+PROF.r+'.<br>Moduł nauki jest dla aspirantów i ministrantów. Dla Ciebie przygotowujemy zakładki „Dziś", ogłoszenia LSO i ogłoszenia parafialne.</div></div><div class="row"><button class="btn" id="chg" style="text-align:center">Wyloguj się</button></div>';
 document.getElementById('chg').onclick=showStart}
 {const _d3=draw;draw=function(){if(PROF&&(PROF.r==='Lektor'||PROF.r==='Ceremoniarz')&&!admin&&!(typeof ME!=='undefined'&&ME)){homeHtml();return}_d3();
-const h=document.querySelector('.hd .rk');if(h&&PROF){h.insertAdjacentHTML('beforebegin','<div class="rk" id="who" style="cursor:pointer">'+(typeof avHtml==='function'?avHtml(PROF.n,(typeof ME!=='undefined'&&ME&&ME.rank)||PROF.r,28)+' ':'👤 ')+esc(PROF.n)+' · '+PROF.r+' (wyloguj)</div>');document.getElementById('who').onclick=showStart}}}
+const h=document.querySelector('.hd .rk');if(h&&PROF){h.insertAdjacentHTML('beforebegin','<div class="rk" id="who" style="cursor:pointer">'+(typeof avHtml==='function'?avHtml(PROF.n,(typeof ME!=='undefined'&&ME&&ME.rank)||PROF.r,28)+' ':'👤 ')+esc(PROF.n)+' · '+PROF.r+' ▾</div>');document.getElementById('who').onclick=()=>acMenu()}}}
 showStart();
 </script>
 <script>
@@ -703,17 +703,44 @@ if(tab==='a')document.getElementById('app').insertAdjacentHTML('beforeend',infoH
 <script>
 /* KONTA: logowanie, rejestracja, zatwierdzanie (Supabase przez zwykłe zapytania fetch, bez bibliotek) */
 const SBU='https://njmwkktkctmfeyhqzbky.supabase.co',SBK='sb_publishable_eEVutoHOsDMbupInh8OUYA_qdQBK3C7',AC_MAIL='@lso-mbr.pl';
+/* PRACA BEZ INTERNETU: ostatnio pobrane dane zostają w telefonie (kasowane przy wylogowaniu) */
+let OC={off:false,fail:0};
+const ocErr=()=>Object.assign(new Error('Brak połączenia z internetem.'),{net:true});
+const ocLs=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return v===undefined?null:false}return true};
+const OC_RE=/^(profiles\?id=eq|lso_posts\?|intentions\?|readings\?day=eq|polls\?|poll_votes\?select=\*&user_id|events\?select=\*|event_tasks\?select=\*|messages\?select=\*|reads\?select=\*&kind=eq\.msg|chat_mutes\?|rpc\/chat_people)/;
+const ocKey=p=>'mn_c:'+(SES&&SES.uid)+':'+p.replace(/\d{4}-\d\d-\d\dT[^&]*/g,'T').replace(/in\.\([^)]*\)/g,'in');
+function ocClear(){try{Object.keys(localStorage).filter(k=>k.startsWith('mn_c:')||k==='mn_dirty'||k==='mn_ct'||k==='mn_cu').forEach(k=>localStorage.removeItem(k))}catch(e){}}
+function ocPut(p,d){let v=d;if(/^messages\?/.test(p)&&Array.isArray(d))v=d.slice(0,60);const s=JSON.stringify(v===undefined?null:v);if(s.length>6e5)return;
+if(ocLs(ocKey(p),s)===false){try{Object.keys(localStorage).filter(k=>/^mn_c:.*:(readings|messages|intentions)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}ocLs(ocKey(p),s)}ocLs('mn_ct',String(Date.now()))}
+async function ocFetch(u,o,ms){const c=new AbortController(),t=ms?setTimeout(()=>c.abort(),ms):0;try{const r=await fetch(u,{...o,signal:c.signal}),x=await r.text();return {ok:r.ok,status:r.status,text:x}}catch(e){throw ocErr()}finally{clearTimeout(t)}}
+function ocSet(off){if(off)OC.fail=Date.now();if(OC.off===off)return;OC.off=off;ocBar();if(!off&&ME)ocBack()}
+function ocBar(){let b=document.getElementById('ocb');if(!OC.off){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='ocb';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:60;background:#5a1f26;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:6px 14px;font:13px sans-serif;pointer-events:none;white-space:nowrap';document.body.appendChild(b)}
+const t=+ocLs('mn_ct');b.textContent='📡 Brak internetu'+(t?' · dane z '+new Date(t).toLocaleString('pl-PL',new Date(t).toDateString()===new Date().toDateString()?{hour:'2-digit',minute:'2-digit'}:{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}
+/* internet wrócił: odśwież to, co na ekranie, i dośle zaległy postęp */
+function ocBack(){try{FN.t=0;CT.t=0;lsoT=0;evT=0;if(FN.ev===false)FN.ev=null;if(EV===false)EV=null;Object.keys(RD).forEach(d=>{if(!RD[d]){delete RD[d];delete rdBusy[d]}});if(ocLs('mn_dirty')===ME.id)acPush();setTimeout(()=>{const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))draw()},50)}catch(e){}}
+window.addEventListener('offline',()=>{if(ME)ocSet(true)});
+window.addEventListener('online',()=>{if(ME&&ME.status==='approved')sbr('GET','profiles?id=eq.'+ME.id+'&select=*').catch(()=>{})});
+/* czytania na najbliższe dni pobierz z góry, żeby były też w kościele bez zasięgu */
+async function ocAhead(){if(!ME||ME.status!=='approved'||OC.off)return;const d=n=>{const t=new Date();t.setDate(t.getDate()+n);return t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)};
+try{const y=d(-1);Object.keys(localStorage).forEach(k=>{const m=/^mn_c:.*:readings\?day=eq\.(\d{4}-\d\d-\d\d)/.exec(k);if(m&&m[1]<y)localStorage.removeItem(k)});
+const r=await sbr('GET','readings?select=day,body&day=gte.'+d(0)+'&day=lte.'+d(8));(r||[]).forEach(x=>ocPut('readings?day=eq.'+x.day+'&select=body',[{body:x.body}]))}catch(e){}}
 let SES=null,ME=null,ADM=null,admBusy=false,acT=null;BG.z=BG.l;HT.z=['Zarządzanie','Członkowie i zatwierdzanie'];
 const acTr=m=>/Invalid login/i.test(m)?'Zły login lub PIN.':/already|exists/i.test(m)?'Ten login jest już zajęty.':m;
-async function sba(p,b){const r=await fetch(SBU+'/auth/v1/'+p,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||d.error_description||d.message||('Błąd '+r.status));return d}
+async function sba(p,b){const r=await ocFetch(SBU+'/auth/v1/'+p,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(b)},20000);let d={};try{d=JSON.parse(r.text)}catch(e){}if(r.status>=500||(r.status===429&&/refresh_token/.test(p)))throw ocErr();if(!r.ok)throw new Error(d.msg||d.error_description||d.message||('Błąd '+r.status));return d}
 function acSetSes(d){SES={access_token:d.access_token,refresh_token:d.refresh_token,expires_at:d.expires_at||Math.floor(Date.now()/1000)+(d.expires_in||3600),uid:(d.user||{}).id||(SES&&SES.uid)};try{localStorage.setItem('mn_ses',JSON.stringify(SES))}catch(e){}}
-async function acRefresh(){if(SES&&SES.expires_at-60<Date.now()/1000)acSetSes(await sba('token?grant_type=refresh_token',{refresh_token:SES.refresh_token}))}
-async function sbr(m,p,b,h){await acRefresh();const r=await fetch(SBU+'/rest/v1/'+p,{method:m,headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json',...(h||{})},body:b?JSON.stringify(b):undefined});
-if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error(t||('Błąd '+r.status))}const t=await r.text();return t?JSON.parse(t):null}
-async function acLoadMe(){const r=await sbr('GET','profiles?id=eq.'+SES.uid+'&select=*');if(!r||!r[0])throw new Error('Brak profilu');ME=r[0];PROF={n:ME.name,r:ME.is_admin?'Ceremoniarz (admin)':ME.rank[0].toUpperCase()+ME.rank.slice(1)}}
+let acRf=null;
+async function acRefresh(){if(!SES||SES.expires_at-60>=Date.now()/1000)return;if(!acRf)acRf=sba('token?grant_type=refresh_token',{refresh_token:SES.refresh_token}).then(d=>{if(SES)acSetSes(d)}).finally(()=>{acRf=null});return acRf}
+async function sbr(m,p,b,h){const can=OC_RE.test(p)&&(m==='GET'||p==='rpc/chat_people'),old=can?ocLs(ocKey(p)):null;
+try{await acRefresh();const ms=m!=='GET'&&!can?30000:old?(Date.now()-OC.fail<20000?2500:8000):20000;
+const r=await ocFetch(SBU+'/rest/v1/'+p,{method:m,headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json',...(h||{})},body:b?JSON.stringify(b):undefined},ms);
+if(r.status>=500&&can)throw ocErr();
+if(!r.ok){let t='';try{t=JSON.parse(r.text).message||''}catch(e){}throw new Error(t||('Błąd '+r.status))}
+const d=r.text?JSON.parse(r.text):null;ocSet(false);if(can)ocPut(p,d);return d}
+catch(e){if(e.net){ocSet(true);if(old)return JSON.parse(old)}throw e}}
+async function acLoadMe(){if(ocLs('mn_cu')!==SES.uid){ocClear();ocLs('mn_cu',SES.uid)}const r=await sbr('GET','profiles?id=eq.'+SES.uid+'&select=*');if(!r||!r[0])throw new Error('Brak profilu');ME=r[0];PROF={n:ME.name,r:ME.is_admin?'Ceremoniarz (admin)':ME.rank[0].toUpperCase()+ME.rank.slice(1)}}
 function acOv(inner){const o=document.getElementById('st');if(o)o.remove();const d=document.createElement('div');d.id='st';d.innerHTML='<img src="'+STL+'" alt=""><h2>Witaj w naszej służbie!</h2><p>Nauka i informacje dla LSO</p><p style="font-style:italic;color:#f6de8d;font-size:14px;line-height:1.4;margin:-4px 18px 12px">„Przystąpię do ołtarza Bożego, do Boga, który rozwesela młodość moją”<br><span style="font-style:normal;opacity:.75;font-size:12px">Ps 43,4</span></p><div class="stc">'+inner+'</div>';document.body.appendChild(d);d.addEventListener('click',()=>{if(!zau.src)zPlay(zi)},{once:true});return d}
 const acLk='background:none;border:0;color:#f6de8d;margin-top:12px;width:100%;font:inherit;text-decoration:underline;cursor:pointer',acEr='<div id="aerr" style="color:#ef7a6c;font-size:14px;min-height:20px;margin:-6px 0 8px"></div>';
-function acAuth(reg){const d=acOv((reg?'<label>Twoje imię</label><input id="anm" maxlength="30" autocomplete="off">':'')+'<label>Login (3-20 znaków: małe litery, cyfry)</label><input id="alg" maxlength="20" autocapitalize="none" autocomplete="username"><label>PIN (6 cyfr)</label><input id="apw" type="password" inputmode="numeric" maxlength="6" autocomplete="'+(reg?'new-password':'current-password')+'">'+(reg?'<label>Twój stopień</label><div class="str">'+RK.map(x=>'<button data-r="'+x+'">'+x+'</button>').join('')+'</div>':'')+acEr+'<button id="stg">'+(reg?'Załóż konto':'Zaloguj się')+'</button><button id="asw" style="'+acLk+'">'+(reg?'Mam już konto: zaloguj się':'Nie masz konta? Załóż je')+'</button>');
+function acAuth(reg){const d=acOv((reg?'<label>Twoje imię</label><input id="anm" maxlength="30" autocomplete="off">':'')+'<label>Login (3-20 znaków: małe litery, cyfry)</label><input id="alg" maxlength="20" autocapitalize="none" autocomplete="username"><label>PIN (6 cyfr)</label><input id="apw" type="password" inputmode="numeric" maxlength="6" autocomplete="'+(reg?'new-password':'current-password')+'">'+(reg?'<label>Twój stopień</label><div class="str">'+RK.map(x=>'<button data-r="'+x+'">'+x+'</button>').join('')+'</div>':'')+acEr+'<button id="stg">'+(reg?'Załóż konto':'Zaloguj się')+'</button><button id="asw" style="'+acLk+'">'+(reg?'Mam już konto: zaloguj się':'Nie masz konta? Załóż je')+'</button>'+(reg?'':'<div style="color:var(--mut);font-size:13px;text-align:center;margin-top:10px">Nie pamiętasz PIN-u? Poproś ceremoniarza o nowy.</div>'));
 let r='';const er=m=>{d.querySelector('#aerr').textContent=m},g=d.querySelector('#stg');
 d.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{r=b.dataset.r;d.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b))});
 d.querySelector('#asw').onclick=()=>acAuth(!reg);
@@ -721,7 +748,7 @@ g.onclick=async()=>{const lg=d.querySelector('#alg').value.trim().toLowerCase(),
 if(!/^[a-z0-9_.-]{3,20}$/.test(lg))return er('Login: 3-20 znaków, małe litery, cyfry lub _ . -');if(!/^\d{6}$/.test(pw))return er('PIN musi mieć dokładnie 6 cyfr.');if(reg&&(!nm||!r))return er('Wpisz imię i wybierz stopień.');
 g.disabled=true;er('');try{if(reg){const x=await sba('signup',{email:lg+AC_MAIL,password:pw});if(!x.access_token)throw new Error('Rejestracja wymaga potwierdzenia e-mail (wyłącz Confirm email w Supabase).');acSetSes(x);
 await sbr('POST','profiles',{id:SES.uid,login:lg,name:nm,rank:r.toLowerCase(),status:'pending'});pushReg()}else acSetSes(await sba('token?grant_type=password',{email:lg+AC_MAIL,password:pw}));
-await acLoadMe();if(ME.status==='approved'&&ME.consent_at){d.remove();await acAfter()}else acGate()}catch(e){er(acTr(e.message));g.disabled=false}}}
+await acLoadMe();if(ME.status==='approved'&&ME.consent_at&&!ME.pin_tmp){d.remove();await acAfter()}else acGate()}catch(e){er(acTr(e.message));g.disabled=false}}}
 async function pushReg(){try{await acRefresh();await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({event:'registered'})})}catch(e){}}
 async function pushTo(to,title,body,url){try{await acRefresh();await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({to,title,body,url:url||'./'})})}catch(e){}}
 function acPend(){const d=acOv('<div id="apend" style="color:#fff;text-align:center;margin-bottom:14px">Cześć, '+esc(ME.name)+'!<br>Twoje konto czeka na zatwierdzenie przez ceremoniarza. Zajrzyj tu później.</div><button id="stg">Sprawdź ponownie</button><button id="apw" style="'+acLk+'">🔔 Powiadom mnie o zatwierdzeniu</button><button id="aout" style="'+acLk+'">Wyloguj</button>');
@@ -729,14 +756,14 @@ const chk=async()=>{try{await acLoadMe();if(ME.status==='approved')acGate()}catc
 clearInterval(acT);acT=setInterval(()=>{if(!document.getElementById('apend'))clearInterval(acT);else chk()},20000)}
 function acWelcome(){const d=acOv('<div style="text-align:center;color:#fff;font-size:20px">Cześć, '+esc(ME.name)+'!</div><div style="text-align:center;color:var(--mut);margin:4px 0 16px">'+PROF.r+'</div><button id="stg">Wejdź</button><button id="aout" style="'+acLk+'">To nie ja: wyloguj</button>');
 d.querySelector('#aout').onclick=acLogout;d.querySelector('#stg').onclick=async()=>{d.remove();await acAfter()}}
-function acGate(){if(!ME)acAuth(false);else if(!ME.consent_at)acConsent();else if(ME.status!=='approved')acPend();else acWelcome()}
-async function acAfter(){try{const r=await sbr('GET','progress?user_id=eq.'+ME.id+'&select=data');if(r&&r[0]&&r[0].data&&r[0].data.s){S=r[0].data.s;K=r[0].data.k||K;save()}else acPush()}catch(e){}tab=window.pwTab||'d';window.pwTab=null;draw()}
-async function acPush(){try{if(ME&&ME.status==='approved')await sbr('POST','progress?on_conflict=user_id',{user_id:ME.id,data:{s:S,k:K}},{Prefer:'resolution=merge-duplicates,return=minimal'})}catch(e){}}
-{let t=null;const _s3=save;save=function(){_s3();clearTimeout(t);t=setTimeout(acPush,1500)}}
-function acLogout(){SES=null;ME=null;PROF=null;ADM=null;try{localStorage.removeItem('mn_ses');localStorage.removeItem('mn_prog')}catch(e){}S={};K={l:'',n:0,b:0};tab='d';clearInterval(acT);acAuth(false);draw()}
+function acGate(){if(!ME)acAuth(false);else if(ME.pin_tmp&&!OC.off)acPin(true);else if(!ME.consent_at)acConsent();else if(ME.status!=='approved')acPend();else acWelcome()}
+async function acAfter(){try{if(ocLs('mn_dirty')===ME.id)await acPush();const r=ocLs('mn_dirty')===ME.id?null:await sbr('GET','progress?user_id=eq.'+ME.id+'&select=data');if(r&&r[0]&&r[0].data&&r[0].data.s){S=r[0].data.s;K=r[0].data.k||K;save();ocLs('mn_dirty',null)}else acPush()}catch(e){}tab=window.pwTab||'d';window.pwTab=null;draw();setTimeout(ocAhead,4000)}
+let acSv=0;async function acPush(){const n=acSv;try{if(ME&&ME.status==='approved'){await sbr('POST','progress?on_conflict=user_id',{user_id:ME.id,data:{s:S,k:K}},{Prefer:'resolution=merge-duplicates,return=minimal'});if(n===acSv)ocLs('mn_dirty',null)}}catch(e){}}
+{let t=null;const _s3=save;save=function(){_s3();acSv++;if(ME)ocLs('mn_dirty',ME.id);clearTimeout(t);t=setTimeout(acPush,1500)}}
+function acLogout(){ocClear();SES=null;ME=null;PROF=null;ADM=null;try{localStorage.removeItem('mn_ses');localStorage.removeItem('mn_prog')}catch(e){}S={};K={l:'',n:0,b:0};tab='d';clearInterval(acT);acAuth(false);draw()}
 function showStart(){if(ME)acLogout();else acAuth(false)}
 async function acStart(){const o=document.getElementById('st');if(o)o.remove();try{SES=JSON.parse(localStorage.getItem('mn_ses')||'null')}catch(e){SES=null}
-if(SES){try{await acRefresh();await acLoadMe()}catch(e){ME=null;PROF=null}}else PROF=null;acGate();draw()}
+if(SES){try{await acLoadMe();if(OC.off)ocBar()}catch(e){ME=null;PROF=null;if(e.net){const d=acOv('<div style="color:#fff;text-align:center;margin-bottom:14px">📡 Brak połączenia z internetem.<br>Nie wylogowaliśmy Cię. Spróbuj, gdy wróci zasięg.</div><button id="stg">Spróbuj ponownie</button>');d.querySelector('#stg').onclick=acStart;draw();return}}}else PROF=null;acGate();draw()}
 async function admLoad(){try{const [p,g]=await Promise.all([sbr('GET','profiles?select=*&order=created_at.asc'),sbr('GET','progress?select=user_id,data')]);ADM={p:p||[],g:g||[]}}catch(e){ADM={p:[],g:[],err:e.message}}draw()}
 function admHtml(){if(!ADM){if(!admBusy){admBusy=true;admLoad()}return '<p class="note">Wczytuję…</p>'}
 const gm={};ADM.g.forEach(x=>gm[x.user_id]=x.data||{});const sel=u=>'<select data-rk="'+u.id+'" style="padding:8px;border-radius:10px;background:rgba(0,0,0,.35);color:#fff;border:1px solid var(--line);font:inherit">'+RK.map(x=>'<option value="'+x.toLowerCase()+'"'+(u.rank===x.toLowerCase()?' selected':'')+'>'+x+'</option>').join('')+'</select>';
@@ -745,13 +772,35 @@ const pe=ADM.p.filter(u=>u.status==='pending'),me=ADM.p.filter(u=>u.status==='ap
 let h=(ADM.err?'<p class="note" style="color:var(--bad)">Błąd: '+esc(ADM.err)+'</p>':'')+'<button class="btn" id="admr" style="text-align:center;margin:0 0 10px">Odśwież</button><h2 style="font:700 18px Georgia,serif;margin:6px 0">Oczekujący ('+pe.length+')</h2>';
 h+=pe.length?pe.map(u=>card(u,'<div style="margin:8px 0">Stopień: '+sel(u)+'</div><div class="row"><button class="btn go" data-ok="'+u.id+'" style="text-align:center">Zatwierdź</button><button class="btn" data-del="'+u.id+'" style="text-align:center">Odrzuć</button></div>')).join(''):'<p class="note">Nikt nie czeka.</p>';
 h+='<h2 style="font:700 18px Georgia,serif;margin:14px 0 6px">Członkowie ('+me.length+')</h2>';
-h+=me.map(u=>{const g=gm[u.id]||{},T=Object.values(g.s||{}).reduce((a,x)=>a+(x[0]||0),0);return card(u,'<div class="note" style="margin:4px 0;text-align:left">Poprawne odpowiedzi: '+T+' · najdłuższa seria: '+((g.k&&g.k.b)||0)+'</div><div class="row" style="align-items:center">'+sel(u)+(u.id===ME.id?'':'<button class="btn" data-del="'+u.id+'" style="text-align:center">Usuń</button>')+'</div>')}).join('');return h}
+h+=me.map(u=>{const g=gm[u.id]||{},T=Object.values(g.s||{}).reduce((a,x)=>a+(x[0]||0),0);return card(u,'<div class="note" style="margin:4px 0;text-align:left">Poprawne odpowiedzi: '+T+' · najdłuższa seria: '+((g.k&&g.k.b)||0)+'</div><div class="row" style="align-items:center">'+sel(u)+(u.id===ME.id?'':(u.is_admin?'':'<button class="btn" data-rpin="'+u.id+'" style="text-align:center">🔑 PIN</button>')+'<button class="btn" data-del="'+u.id+'" style="text-align:center">Usuń</button>')+'</div>')}).join('');return h}
 async function admAct(f){try{await f()}catch(e){alert(e.message)}ADM=null;admBusy=false;draw()}
 function admWire(){const a=document.getElementById('app'),q=s=>a.querySelectorAll(s);
 q('[data-ok]').forEach(b=>b.onclick=()=>admAct(async()=>{await sbr('PATCH','profiles?id=eq.'+b.dataset.ok,{status:'approved',rank:a.querySelector('select[data-rk="'+b.dataset.ok+'"]').value});pushTo([b.dataset.ok],'Konto zatwierdzone ✅','Witaj w LSO MBR Gdynia! Możesz już korzystać z aplikacji.','./')}));
 q('select[data-rk]').forEach(s=>s.onchange=()=>{if(!a.querySelector('[data-ok="'+s.dataset.rk+'"]')){const id=s.dataset.rk,u=(ADM&&ADM.p||[]).find(x=>x.id===id),old=u&&u.rank,nw=s.value;admAct(async()=>{await sbr('PATCH','profiles?id=eq.'+id,{rank:nw});if(typeof RO!=='undefined'&&(RO[nw]||0)>(RO[old]||0)){pushTo([id],'🎉 Awans w LSO!','Gratulacje! Twój nowy stopień: '+nw+'. Otwórz aplikację!','./');acToast('Awans zapisany, powiadomienie wysłane')}})}});
-q('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Usunąć ten profil razem z kontem?'))admAct(()=>sbr('POST','rpc/admin_delete_member',{target:b.dataset.del}))});
+q('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Usunąć ten profil razem z kontem, wiadomościami i zdjęciami?'))admAct(async()=>{await cmPurge(b.dataset.del);await sbr('POST','rpc/admin_delete_member',{target:b.dataset.del})})});
+q('[data-rpin]').forEach(b=>b.onclick=()=>admPin(b.dataset.rpin));
 const r=document.getElementById('admr');if(r)r.onclick=()=>{ADM=null;admBusy=false;draw()}}
+/* KONTO: menu po dotknięciu imienia, zmiana PIN-u, PIN tymczasowy od administratora */
+function acMenu(){if(!ME)return showStart();const d=acOv('<div style="text-align:center;color:#fff;font-size:20px;margin-bottom:12px">'+esc(ME.name)+'<div style="color:var(--mut);font-size:14px">'+PROF.r+' · login: '+esc(ME.login||'')+'</div></div><button id="stg">🔑 Zmień PIN</button><button id="aout" style="'+acLk+'">Wyloguj się</button><button id="abk" style="'+acLk+'">Wróć</button>');
+d.querySelector('#stg').onclick=()=>acPin(false);d.querySelector('#aout').onclick=acLogout;d.querySelector('#abk').onclick=()=>d.remove()}
+function acPin(forced){const f=(id,l,ac)=>'<label>'+l+'</label><input id="'+id+'" type="password" inputmode="numeric" maxlength="6" autocomplete="'+ac+'">';
+const d=acOv((forced?'<div style="color:#fff;text-align:center;margin-bottom:12px">Masz PIN tymczasowy od ceremoniarza. Ustaw teraz własny, żeby nikt poza Tobą go nie znał.</div>':f('pn0','Obecny PIN','current-password'))+f('pn1','Nowy PIN (6 cyfr)','new-password')+f('pn2','Powtórz nowy PIN','new-password')+acEr+'<button id="stg">Zapisz nowy PIN</button><button id="abk" style="'+acLk+'">'+(forced?'Wyloguj':'Wróć')+'</button>');
+const v=id=>d.querySelector('#'+id).value,er=m=>{d.querySelector('#aerr').textContent=m},b=d.querySelector('#stg');d.querySelector('#abk').onclick=()=>forced?acLogout():d.remove();
+b.onclick=async()=>{const a=v('pn1');if(!/^\d{6}$/.test(a))return er('Nowy PIN musi mieć dokładnie 6 cyfr.');if(a!==v('pn2'))return er('PIN-y nie są takie same.');if(/^(\d)\1{5}$/.test(a)||a==='123456'||a==='654321')return er('Ten PIN jest zbyt łatwy do zgadnięcia.');
+b.disabled=true;er('');try{if(!forced){if(v('pn0')===a)throw new Error('Nowy PIN musi być inny niż obecny.');try{acSetSes(await sba('token?grant_type=password',{email:ME.login+AC_MAIL,password:v('pn0')}))}catch(e){throw e.net?e:new Error(/Invalid login/i.test(e.message)?'Obecny PIN jest nieprawidłowy.':e.message)}}
+await acRefresh();const r=await ocFetch(SBU+'/auth/v1/user',{method:'PUT',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({password:a})},20000);
+if(!r.ok){let j={};try{j=JSON.parse(r.text)}catch(e){}const m=j.msg||j.message||('Błąd '+r.status);throw new Error(/different/i.test(m)?'Nowy PIN musi być inny niż obecny.':m)}
+if(ME.pin_tmp){await sbr('POST','rpc/pin_done',{});ME.pin_tmp=false}d.remove();acToast('PIN zmieniony ✅');if(forced)acGate()}catch(e){er(e.message);b.disabled=false}}}
+/* zdjęcia usuwanej osoby (jej folder + zdjęcia wysłane do niej przez administratorów) */
+async function cmPurge(uid){await acRefresh();const H={apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},S0=SBU+'/storage/v1/object/';
+const del=async a=>{if(!a.length)return;const r=await ocFetch(S0+'czat',{method:'DELETE',headers:H,body:JSON.stringify({prefixes:a})},30000);if(!r.ok)throw new Error('nie udało się skasować zdjęć ('+r.status+')')};
+let ex=[];try{ex=((await sbr('GET','messages?select=media&mtype=eq.img&thread=eq.'+uid))||[]).map(x=>x.media)}catch(e){if(!/mtype|media/.test(e.message))throw e}
+for(let i=0;i<ex.length;i+=100)await del(ex.slice(i,i+100));
+for(let k=0;k<50;k++){const r=await ocFetch(S0+'list/czat',{method:'POST',headers:H,body:JSON.stringify({prefix:uid,limit:100,offset:0})},20000);if(!r.ok){if(/not.?found/i.test(r.text))return;throw new Error('nie udało się sprawdzić zdjęć ('+r.status+')')}
+const a=JSON.parse(r.text||'[]').filter(x=>x.id);if(!a.length)return;await del(a.map(x=>uid+'/'+x.name))}
+throw new Error('zostały jeszcze zdjęcia, spróbuj ponownie')}
+async function admPin(id){const u=(ADM&&ADM.p||[]).find(x=>x.id===id);if(!u||!confirm('Nadać nowy, tymczasowy PIN: '+u.name+'?\nStary przestanie działać.'))return;const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);
+try{await sbr('POST','rpc/admin_reset_pin',{target:id,p_pin:pin});alert('Przekaż osobiście: '+u.name+'\n\nLogin: '+u.login+'\nTymczasowy PIN: '+pin+'\n\nPo zalogowaniu aplikacja poprosi o ustawienie własnego.')}catch(e){alert('Nie udało się: '+e.message+(/find the function|admin_reset_pin/.test(e.message)?' (uruchom supabase_grudzien.sql)':''))}}
 {const _d6=draw;draw=function(){_d6();if(!ME||!ME.is_admin)return;const nav=document.querySelector('nav');if(!nav||!nav.children[1])return;
 nav.children[1].insertAdjacentHTML('afterend','<button class="'+(tab==='z'?'on':'')+'" data-t="z">⚙️<br>Admin</button>');nav.children[2].onclick=()=>{tab='z';draw()};
 if(tab==='z'){document.getElementById('app').insertAdjacentHTML('beforeend',admHtml());admWire()}}}
@@ -777,7 +826,8 @@ a.querySelectorAll('[data-lp]').forEach(d=>d.onclick=()=>{if(confirm('Usunąć t
 <script>
 /* INFO: przełącznik Ogłoszenia / Aktualności / Msze (pliki JSON odświeża harmonogram GitHub Actions) */
 let infTab='o',AK=null,akBusy=false,NB=null,nbBusy=false;
-const jget=f=>fetch('https://raw.githubusercontent.com/lso-mbr-gdynia/lso-mbr-gdynia.github.io/main/'+f+'?t='+Math.floor(Date.now()/60000),{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()));
+const jget=f=>jget0(f).then(d=>{ocLs('mn_f:'+f,JSON.stringify(d));return d},e=>{const c=ocLs('mn_f:'+f);if(c)return JSON.parse(c);throw e});
+const jget0=f=>fetch('https://raw.githubusercontent.com/lso-mbr-gdynia/lso-mbr-gdynia.github.io/main/'+f+'?t='+Math.floor(Date.now()/60000),{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()));
 function psHtml(L,empty){if(!L||!L.length)return '<p class="note">'+empty+'</p>';
 return L.map((p,i)=>`<details class="card" style="min-height:0;text-align:left"${i?'':' open'}><summary style="cursor:pointer;font-weight:700">${esc(p.title)}</summary><div class="note" style="margin:4px 0;text-align:left">${new Date(p.date).toLocaleDateString('pl-PL')}</div>${p.items.map(t=>`<p style="margin:6px 0;text-align:left">${esc(t)}</p>`).join('')}<a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--acc)">Otwórz na stronie parafii</a></details>`).join('')+'<p class="note" style="font-size:12px">Źródło: strona parafii mbrozancowa.pl, odświeżane automatycznie.</p>'}
 function akHtml(){if(AK===null){if(!akBusy){akBusy=true;jget('aktualnosci.json').then(d=>{AK=d}).catch(()=>{AK=false}).then(()=>draw())}return '<p class="note">Wczytuję…</p>'}
@@ -850,7 +900,7 @@ let RD={},rdBusy={};
 const rdDay=()=>{const t=new Date(),n=LD.dn(t.getFullYear(),t.getMonth(),t.getDate())+dOff;return LD.fd(n).toISOString().slice(0,10)};
 async function rdLoad(day){rdBusy[day]=1;try{const r=await sbr('GET','readings?day=eq.'+day+'&select=body');RD[day]=(r&&r[0]&&r[0].body)||''}catch(e){RD[day]=''}draw()}
 function rdBlock(){if(!ME||ME.status!=='approved')return '';const day=rdDay();if(RD[day]===undefined){if(!rdBusy[day])rdLoad(day);return '<p class="note">Wczytuję czytania…</p>'}
-const b=RD[day];let h=b?'<div class="card" style="min-height:0;text-align:left"><div class="cat">Czytania</div><div style="white-space:pre-wrap;text-align:left;line-height:1.45">'+esc(b)+'</div></div>':'<p class="note">Czytań na ten dzień jeszcze nie dodano.</p>';
+const b=RD[day];let h=b?'<div class="card" style="min-height:0;text-align:left"><div class="cat">Czytania</div><div style="white-space:pre-wrap;text-align:left;line-height:1.45">'+esc(b)+'</div></div>':'<p class="note">'+(OC.off?'Brak internetu, a czytań na ten dzień nie ma w pamięci telefonu.':'Czytań na ten dzień jeszcze nie dodano.')+'</p>';
 if(ME.is_admin)h+='<div class="card" style="min-height:0;text-align:left"><div class="cat">Admin: czytania na ten dzień</div><textarea id="rdt" rows="8" placeholder="Wklej czytania, psalm i Ewangelię" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:#fff;font:inherit">'+esc(b)+'</textarea><button class="btn go" id="rdsave" style="text-align:center;margin-top:8px">Zapisz czytania</button></div>';return h}
 async function rdSave(){const day=rdDay(),v=document.getElementById('rdt').value.trim();try{if(v)await sbr('POST','readings?on_conflict=day',{day,body:v},{Prefer:'resolution=merge-duplicates,return=minimal'});else await sbr('DELETE','readings?day=eq.'+day);RD[day]=v;acToast('Zapisano czytania')}catch(e){alert('Nie udało się zapisać: '+e.message)}draw()}
 {const _dz=dziHtml;dziHtml=function(){const h=_dz(),k='<a class="btn go" href=',i=h.indexOf(k);return i<0?h+rdBlock():h.slice(0,i)+rdBlock()+h.slice(i)}}
@@ -957,7 +1007,10 @@ const who=mine?'':(adm?(per&&m.sender===t2?esc(per.name):'Administrator'):'Admin
 if(adm&&m.sender!==(per?per.id:'')){if(t2==='all'){const rd=CT.people.filter(x=>ctMark(x.id,'all')>=tm),nr=CT.people.filter(x=>ctMark(x.id,'all')<tm);rc='Przeczytało '+rd.length+'/'+CT.people.length+(nr.length?'<details><summary style="cursor:pointer">kto nie przeczytał</summary>'+nr.map(x=>esc(x.name)).join(', ')+'</details>':'')}else rc=ctMark(t2,t2)>=tm?'✓✓ przeczytane':'✓ wysłano'}
 return '<div class="ctbub '+(mine?'me':'th')+'">'+(who?'<b>'+(m.thread==='all'?'📢 ':'')+who+'</b><br>':(m.thread==='all'?'<b>📢 do wszystkich</b><br>':''))+ctBody(m)+'<small>'+ctF(m.created_at)+(rc?' · '+rc:'')+'</small></div>'}).join('');
 inp=TA}
-p.innerHTML='<div class="cth">'+(th?'<button id="ctback" style="'+ctBtn+'">‹</button>':'')+head+'<button id="ctx" style="'+ctBtn+'">✕</button></div><div class="ctm" id="ctm">'+body+'</div>'+inp;
+const hd='<div class="cth">'+(th?'<button id="ctback" style="'+ctBtn+'">‹</button>':'')+head+'<button id="ctx" style="'+ctBtn+'">✕</button></div>';
+/* przy odświeżaniu otwartej rozmowy nie ruszamy pola pisania (klawiatura zostaje) ani miejsca, w którym ktoś czyta */
+const om=document.getElementById('ctm'),same=!!(th&&p.dataset.th===th&&om),far=same&&!CT.down&&om.scrollHeight-om.scrollTop-om.clientHeight>120,pos=far?om.scrollTop:0,lm=CT.msgs.length?CT.msgs[CT.msgs.length-1].id:0;
+if(same&&old&&inp===TA){p.querySelector('.cth').outerHTML=hd;om.innerHTML=body}else p.innerHTML=hd+'<div class="ctm" id="ctm">'+body+'</div>'+inp;p.dataset.th=th||'';
 const g=id=>document.getElementById(id);g('ctx').onclick=()=>{CT.open=false;ctRender()};if(g('ctback'))g('ctback').onclick=()=>{CT.sel=null;ctRender()};
 p.querySelectorAll('[data-ct]').forEach(r=>r.onclick=()=>{CT.sel=r.dataset.ct;ctRender()});
 if(g('ctgn'))g('ctgn').onclick=ctGrpToggle;
@@ -965,11 +1018,12 @@ p.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{if(!confirm('Us
 p.querySelectorAll('[data-cmu]').forEach(b=>b.onclick=async()=>{const h=parseFloat(prompt('Na ile godzin wyciszyć: '+b.dataset.cnm+'?\n(nie będzie mógł/mogła pisać w czacie grupowym)','24'));if(!(h>0))return;
 try{await sbr('POST','chat_mutes?on_conflict=user_id',{user_id:b.dataset.cmu,until:new Date(Date.now()+h*36e5).toISOString(),by_admin:ME.id},{Prefer:'resolution=merge-duplicates,return=minimal'});CT.t=0;await ctLoad()}catch(e){alert('Nie udało się: '+e.message)}ctRender()});
 p.querySelectorAll('[data-cun]').forEach(b=>b.onclick=async()=>{try{await sbr('DELETE','chat_mutes?user_id=eq.'+b.dataset.cun);CT.mutes=CT.mutes.filter(x=>x.user_id!==b.dataset.cun)}catch(e){alert('Nie udało się: '+e.message)}ctRender()});
-if(g('cts'))g('cts').onclick=ctSend;if(g('cti')&&val)g('cti').value=val;const m=g('ctm');if(m&&th)m.scrollTop=m.scrollHeight;
+if(g('cts')){g('cts').onclick=ctSend;g('cts').onmousedown=e=>e.preventDefault()}if(g('cti')&&val&&g('cti').value!==val)g('cti').value=val;const m=g('ctm');CT.far=far;
+if(m&&th){m.scrollTop=far?pos:m.scrollHeight;let nb=g('ctnew');if(!far){if(nb)nb.remove()}else if(lm!==CT.lm&&!nb){m.insertAdjacentHTML('afterend','<button id="ctnew">↓ Nowa wiadomość</button>');nb=g('ctnew');nb.onclick=()=>{m.scrollTop=m.scrollHeight;nb.remove()};m.onscroll=()=>{const x=g('ctnew');if(x&&m.scrollHeight-m.scrollTop-m.clientHeight<60)x.remove()}}}CT.lm=lm;CT.down=0;
 if(th==='grp'){if(ctUnread('grp'))ctMarkRead('grp')}else if(th){if(adm){if(th!=='all'&&ctUnread(th))ctMarkRead(th)}else{if(ctUnread('all'))ctMarkRead('all');if(ctUnread(ME.id))ctMarkRead(ME.id)}}}
-async function ctSend(){const ta=document.getElementById('cti'),v=ta.value.trim(),sel=CT.sel,th=sel==='grp'?'grp':(ctAdm()?sel:ME.id);if(!v||!th)return;ta.disabled=true;
-try{await sbr('POST','messages',{thread:th,sender:ME.id,body:v});if(th==='grp')ctPushGrp(v);else if(ctAdm())ctPush(th==='all'?'all':[th],th==='all'?'Wiadomość od administratora LSO':'Wiadomość od administratora',v);else ctPush('admins',ME.name,v);ta.value='';CT.t=0;CT.busy=false;await ctLoad()}catch(e){alert('Nie udało się wysłać: '+e.message)}
-const t2=document.getElementById('cti');if(t2)t2.disabled=false;ctRender()}
+async function ctSend(){const ta=document.getElementById('cti'),v=ta.value.trim(),sel=CT.sel,th=sel==='grp'?'grp':(ctAdm()?sel:ME.id);if(!v||!th)return;ta.value='';CT.down=1;
+try{await sbr('POST','messages',{thread:th,sender:ME.id,body:v});if(th==='grp')ctPushGrp(v);else if(ctAdm())ctPush(th==='all'?'all':[th],th==='all'?'Wiadomość od administratora LSO':'Wiadomość od administratora',v);else ctPush('admins',ME.name,v);CT.t=0;CT.busy=false;await ctLoad()}catch(e){const t2=document.getElementById('cti');if(t2)t2.value=v+(t2.value?'\n'+t2.value:'');alert('Nie udało się wysłać: '+e.message)}
+CT.down=1;ctRender()}
 document.getElementById('ctb').onclick=()=>{CT.open=!CT.open;if(CT.open)CT.sel=null;ctRender();if(CT.open)ctLoad().then(ctRender)};
 setInterval(()=>{if(!ME||ME.status!=='approved'||document.visibilityState!=='visible')return;ctTouch();if(CT.open||Date.now()-CT.t>60000)ctLoad();if(window.pwOpenChat&&!document.getElementById('st')){window.pwOpenChat=0;CT.open=true;ctRender();ctLoad().then(ctRender)}},20000);
 /* odczyty ogłoszeń LSO i ankiet (wyświetlenie w aplikacji) */
@@ -990,7 +1044,7 @@ if(!ME.is_admin&&((tab==='a'&&infTab==='o')||document.getElementById('chg'))){if
 </script>
 <script>
 /* CZAT: ZDJĘCIA, GIF-y i NAKLEJKI */
-const GIPHY_KEY='smsqq8N6QTyDnsihK9vcOOvElsfvEne1'; // wklej tu klucz z developers.giphy.com, żeby włączyć wyszukiwarkę GIF-ów
+const GIPHY_KEY=''; // wklej tu klucz z developers.giphy.com, żeby włączyć wyszukiwarkę GIF-ów
 const STK=[['amen','🙏','Amen!','#7b5cd6'],['alleluja','🎉','Alleluja!','#e09a1f'],['bede','✅','Będę!','#2e9e5b'],['niemoge','🙈','Nie mogę','#d9534f'],
 ['dzieki','🙌','Dzięki!','#3a8fd9'],['super','👍','Super!','#21958f'],['szczesc','😇','Szczęść Boże','#b8862a'],['zakrystia','⛪','W zakrystii!','#8a5a3c'],
 ['spoznie','⏰','Spóźnię się','#e07b39'],['zbiorka','📣','Zbiórka!','#c0392b'],['swiece','🕯️','Świece gotowe','#c7930f'],['dzwonki','🔔','Dzwonki!','#a87a12'],
@@ -998,6 +1052,7 @@ const STK=[['amen','🙏','Amen!','#7b5cd6'],['alleluja','🎉','Alleluja!','#e0
 ['swieta','🎄','Wesołych Świąt!','#1e8449'],['wielkanoc','🐣','Wesołego Alleluja!','#e58e0b']];
 let CM={pk:null,q:'',gifs:null,gbusy:false,gerr:'',up:'',urls:{},need:new Set(),signing:false};
 document.head.insertAdjacentHTML('beforeend','<style>'
++'#ctnew{align-self:center;flex:none;width:auto;margin:-40px auto 6px;position:relative;padding:7px 14px;border:0;border-radius:16px;background:var(--acc);color:var(--acct);font:700 13px sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}'
 +'.cmt{display:flex;gap:6px;padding:8px 10px 0;border-top:1px solid var(--line)}.cmt+.cti{border-top:0}'
 +'.cmt button{width:auto;padding:5px 11px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff;font:700 14px/1.2 sans-serif;cursor:pointer}.cmt button.on{background:var(--acc);color:var(--acct);border-color:transparent}'
 +'#cmpk{max-height:42vh;overflow:auto;border-top:1px solid var(--line);background:rgba(0,0,0,.35)}#cmpk:empty{display:none}'
@@ -1032,7 +1087,7 @@ function cmThread(){const s=CT.sel;return s==='grp'?'grp':(ctAdm()?s:ME.id)}
 async function cmSend(mtype,media,label){const th=cmThread();if(!th)return;const ta=document.getElementById('cti'),cap=mtype==='img'&&ta?ta.value.trim().slice(0,1000):'';
 await sbr('POST','messages',{thread:th,sender:ME.id,body:cap,mtype,media});if(cap&&ta)ta.value='';const v=label+(cap?': '+cap:'');
 if(th==='grp')ctPushGrp(v);else if(ctAdm())ctPush(th==='all'?'all':[th],th==='all'?'Wiadomość od administratora LSO':'Wiadomość od administratora',v);else ctPush('admins',ME.name,v);
-CM.pk=null;CT.t=0;CT.busy=false;await ctLoad();ctRender()}
+CM.pk=null;CT.down=1;CT.t=0;CT.busy=false;await ctLoad();CT.down=1;ctRender()}
 function cmImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>ok({im,u});im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Nie da się odczytać tego obrazka'))};im.src=u})}
 async function cmUpload(file){if(!file||!/^image\//.test(file.type||'image/'))return alert('To nie jest obrazek.');if(CM.up)return;
 CM.up='Wysyłam zdjęcie…';ctRender();
@@ -1051,7 +1106,7 @@ async function cmGifs(){if(!GIPHY_KEY||CM.gbusy)return;CM.gbusy=true;CM.gerr='';
 try{const r=await fetch('https://api.giphy.com/v1/gifs/'+(q?'search':'trending')+'?api_key='+GIPHY_KEY+'&limit=24&rating=g&lang=pl'+(q?'&q='+encodeURIComponent(q):''));if(!r.ok)throw new Error(r.status);
 CM.gifs=((await r.json()).data||[]).map(g=>{const s=g.images.fixed_width_small||g.images.fixed_width,b=g.images.fixed_width;return {p:s.url,u:b.url.split('?')[0]+'#'+b.width+'x'+b.height}}).filter(g=>cmGifOk(g.u.split('#')[0]))}
 catch(e){CM.gerr='Nie udało się pobrać GIF-ów.';CM.gifs=[]}CM.gbusy=false;if(CM.pk==='gif')cmPick()}
-function cmPick(){const k=document.getElementById('cmpk');if(!k)return;
+function cmPick(){const k=document.getElementById('cmpk');if(!k)return;k.dataset.s=(CM.pk||'')+'|'+CM.up;
 ['cmst','cmgf'].forEach(id=>{const b=document.getElementById(id);if(b)b.classList.toggle('on',CM.pk===(id==='cmst'?'stk':'gif'))});
 if(CM.up){k.innerHTML='<p class="note" style="margin:10px">⏳ '+CM.up+'</p>';return}
 if(CM.pk==='stk'){k.innerHTML='<div class="cmgr">'+STK.map(s=>'<button data-stk="'+s[0]+'" title="'+s[2]+'">'+stkSvg(s[0],80)+'</button>').join('')+'</div>';
@@ -1069,9 +1124,9 @@ p.querySelectorAll('[data-full]').forEach(im=>im.onclick=()=>{document.body.inse
 const f=document.getElementById('cmfile'),g=id=>document.getElementById(id);
 if(f){f.onchange=()=>{const x=f.files&&f.files[0];f.value='';if(x)cmUpload(x)};g('cmph').onclick=()=>f.click();
 g('cmst').onclick=()=>{CM.pk=CM.pk==='stk'?null:'stk';cmPick()};g('cmgf').onclick=()=>{CM.pk=CM.pk==='gif'?null:'gif';cmPick()};
-const ta=g('cti');if(ta)ta.addEventListener('paste',e=>{const it=[...((e.clipboardData||{}).items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type));if(it){e.preventDefault();cmUpload(it.getAsFile())}});
-cmPick()}else CM.pk=null;
-const ms=g('ctm');if(ms&&CT.sel){ms.scrollTop=ms.scrollHeight;ms.querySelectorAll('img').forEach(im=>{if(!im.complete)im.addEventListener('load',()=>{if(ms.scrollHeight-ms.scrollTop-ms.clientHeight<400)ms.scrollTop=ms.scrollHeight},{once:true})})}
+const ta=g('cti');if(ta)ta.onpaste=(e=>{const it=[...((e.clipboardData||{}).items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type));if(it){e.preventDefault();cmUpload(it.getAsFile())}});
+const k=g('cmpk');if(k&&k.dataset.s!==(CM.pk||'')+'|'+CM.up)cmPick()}else CM.pk=null;
+const ms=g('ctm');if(ms&&CT.sel&&!CT.far){ms.scrollTop=ms.scrollHeight;ms.querySelectorAll('img').forEach(im=>{if(!im.complete)im.addEventListener('load',()=>{if(ms.scrollHeight-ms.scrollTop-ms.clientHeight<400)ms.scrollTop=ms.scrollHeight},{once:true})})}
 if(CM.need.size)cmSign()}
 {const _r=ctRender;ctRender=function(){_r();cmWire()}}
 </script>
@@ -1213,6 +1268,8 @@ const fnIco=s=>s==='ok'?'✅':s==='no'?'❌':'⏳';
 const fnEv=id=>(FN.ev||[]).find(e=>String(e.id)===String(id));
 async function fnSend(to,title,body){try{await acRefresh();const self=Array.isArray(to)&&to.includes(ME.id);
  await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({to,self,title,body,url:'./?tab=a&inf=w'})})}catch(x){}}
+/* zastępstwa: treść i odbiorców ustala funkcja send-push; stara wersja funkcji zawiadomi przynajmniej administratorów */
+async function fnEvt(event,task,title,body){try{await acRefresh();await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({event,task,to:'admins',title,body,url:'./?tab=a&inf=w'})})}catch(x){}}
 const fnTitle=e=>(e.kind==='liturgia'?'🕯️ ':'🧺 ')+e.title;
 function fnTell(e,uid,labels){fnSend([uid],fnTitle(e),(e.kind==='liturgia'?'Twoja funkcja: ':'Przynosisz: ')+labels.join(', ')+' · '+fnDt(e))}
 function fnTellAll(e,tasks){const by={};tasks.filter(t=>t.user_id).forEach(t=>(by[t.user_id]=by[t.user_id]||[]).push(t.label));Object.entries(by).forEach(([u,l])=>fnTell(e,u,l))}
@@ -1227,7 +1284,8 @@ function fnTask(e,t){const p=t.user_id?fnWho(t.user_id):null,mine=t.user_id&&t.u
  else h+='<span class="note" style="margin:0">'+(t.user_id?'(osoba spoza listy)':'wolne')+'</span>';
  h+='</div>';
  if(mine)h+='<div style="display:flex;gap:6px;margin-top:6px"><button class="btn'+(t.status==='ok'?' go':'')+'" data-tst="'+t.id+':ok" style="padding:7px;text-align:center;font-size:14px">Będę ✅</button><button class="btn'+(t.status==='no'?' go':'')+'" data-tst="'+t.id+':no" style="padding:7px;text-align:center;font-size:14px">Nie mogę ❌</button></div>';
- if(!t.user_id&&!adm)h+='<button class="btn go" data-ttake="'+t.id+'" style="margin-top:6px;padding:7px;font-size:14px;text-align:center">Wezmę to 🙋</button>';
+ if(mine&&t.status==='no')h+='<div class="note" style="text-align:left;margin:4px 0 0;font-size:13px">Szukamy zastępstwa. Dopóki ktoś się nie zgłosi, funkcja jest przypisana do Ciebie.</div>';
+ const sb=t.user_id&&!mine&&t.status==='no';if((!t.user_id&&!adm)||sb)h+=(sb?'<div style="color:#ffb0a0;font-size:13px;margin-top:3px">Szukamy zastępstwa</div>':'')+'<button class="btn go" data-ttake="'+t.id+'" style="margin-top:6px;padding:7px;font-size:14px;text-align:center">'+(sb?'Wezmę zastępstwo 🙋':'Wezmę to 🙋')+'</button>';
  h+='</div>';
  if(adm)h+='<div style="flex:none;display:flex;flex-direction:column;gap:4px;align-items:flex-end"><select data-tset="'+t.id+'" style="max-width:150px;'+FNI+';padding:6px;font-size:13px">'+fnOpts(e,t.user_id)+'</select><button data-tdel="'+t.id+'" style="background:none;border:0;color:var(--mut);font:12px sans-serif;cursor:pointer;padding:0">🗑 usuń</button></div>';
  return h+'</div>'}
@@ -1295,7 +1353,9 @@ function fnMine(){if(!ME||ME.status!=='approved')return '';fnNeed();if(!FN.ev||!
  const lim=Date.now()+14*864e5,my=FN.tk.filter(t=>t.user_id===ME.id),evs=FN.ev.filter(e=>+new Date(e.starts_at)<lim&&my.some(t=>t.event_id===e.id));if(!evs.length)return '';
  const czeka=my.some(t=>!t.status&&evs.some(e=>e.id===t.event_id));
  return '<div class="card" id="fnmine" style="min-height:0;text-align:left;cursor:pointer;border-color:rgba(232,184,74,.6)"><div class="cat">🕯️ Twoje zadania</div>'+evs.map(e=>'<div style="margin:4px 0"><b>'+esc(e.title)+'</b>'+(evRel(e.starts_at)?' · '+evRel(e.starts_at):'')+'<br><span style="font-size:14px">'+my.filter(t=>t.event_id===e.id).map(t=>esc(t.label)+' '+fnIco(t.status)).join(', ')+'</span></div>').join('')+(czeka?'<div class="note" style="text-align:left;margin:4px 0 0">Dotknij i potwierdź, czy będziesz.</div>':'')+'</div>'}
-{const _dz=dziHtml;dziHtml=function(){const h=_dz(),m=fnMine();if(!m)return h;const k=h.startsWith('<div style="text-align:center')?h.indexOf('</div></div>')+12:0;return h.slice(0,k)+m+h.slice(k)}}
+function fnSubs(){if(!ME||ME.status!=='approved'||!FN.ev)return '';const l=FN.tk.filter(t=>t.status==='no'&&t.user_id&&t.user_id!==ME.id).map(t=>[t,fnEv(t.event_id)]).filter(x=>x[1]&&+new Date(x[1].starts_at)>Date.now());if(!l.length)return '';
+ return '<div class="card" id="fnsubs" style="min-height:0;text-align:left;border-color:rgba(255,140,120,.6)"><div class="cat">🙋 Szukamy zastępstwa</div>'+l.map(([t,e])=>'<div style="display:flex;gap:10px;align-items:center;margin:8px 0 0"><div style="flex:1;min-width:0"><b>'+fnInfo(t.label,e.kind).i+' '+esc(t.label)+'</b><div style="font-size:14px">'+esc(e.title)+' · '+esc(fnDt(e))+'</div><div class="note" style="margin:0;text-align:left;font-size:13px">za: '+esc((fnWho(t.user_id)||{name:'?'}).name)+'</div></div><button class="btn go" data-ttake="'+t.id+'" style="flex:none;width:auto;padding:9px 12px;font-size:14px;text-align:center">Wezmę</button></div>').join('')+'</div>'}
+{const _dz=dziHtml;dziHtml=function(){const h=_dz(),m=fnMine()+fnSubs();if(!m)return h;const k=h.startsWith('<div style="text-align:center')?h.indexOf('</div></div>')+12:0;return h.slice(0,k)+m+h.slice(k)}}
 {const _d=draw;draw=function(){_d();
  if(tab==='a'&&infTab==='w'){document.documentElement.style.setProperty('--pg','url('+BG.w+')');const hr=document.querySelector('.hero');if(hr){hr.style.backgroundImage='url('+BG.w+')';const b=hr.querySelector('b'),s=hr.querySelector('span');if(b)b.textContent=HT.w[0];if(s)s.textContent=HT.w[1]}}
  const g=id=>document.getElementById(id),Q=(s,f)=>document.querySelectorAll(s).forEach(f);
@@ -1327,11 +1387,11 @@ function fnMine(){if(!ME||ME.status!=='approved')return '';fnNeed();if(!FN.ev||!
   try{await sbr('DELETE','event_tasks?id=eq.'+t.id);FN.tk=FN.tk.filter(x=>x!==t);const e=fnEv(t.event_id);if(t.user_id&&e)fnSend([t.user_id],'Zmiana: '+e.title,(e.kind==='liturgia'?'Funkcja usunięta: ':'Nie musisz już przynosić: ')+t.label)}catch(x){alert('Nie udało się: '+x.message)}draw()});
  Q('[data-fedel]',b=>b.onclick=async()=>{const e=fnEv(b.dataset.fedel);if(!e||!confirm('Usunąć „'+e.title+'” razem z całą obsadą?'))return;
   try{await sbr('DELETE','events?id=eq.'+e.id);FN.ev=FN.ev.filter(x=>x!==e);FN.tk=FN.tk.filter(t=>t.event_id!==e.id);FN.past=null;EV=null}catch(x){alert('Nie udało się: '+x.message)}draw()});
- Q('[data-tst]',b=>b.onclick=async()=>{const [id,st]=b.dataset.tst.split(':'),t=FN.tk.find(x=>String(x.id)===id);if(!t||t.status===st)return;
+ Q('[data-tst]',b=>b.onclick=async()=>{const [id,st]=b.dataset.tst.split(':'),t=FN.tk.find(x=>String(x.id)===id);if(!t||t.status===st)return;if(st==='no'&&!confirm('Na pewno nie możesz: '+t.label+'?\nPozostali dostaną prośbę o zastępstwo.'))return;
   try{await sbr('POST','rpc/task_status',{p_id:+id,p_status:st});t.status=st;const e=fnEv(t.event_id);
-   if(st==='no'&&e)pushTo('admins','❌ '+ME.name+' nie może',t.label+' · '+e.title+', '+fnDt(e),'./?tab=a&inf=w');acToast(st==='ok'?'Dzięki! Potwierdzone ✅':'Dałeś znać, że nie możesz')}catch(x){alert('Nie udało się: '+x.message)}draw()});
+   if(st==='no'&&e)fnEvt('substitute',t.id,'❌ '+ME.name+' nie może',t.label+' · '+e.title+', '+fnDt(e));acToast(st==='ok'?'Dzięki! Potwierdzone ✅':'Szukamy zastępstwa')}catch(x){alert('Nie udało się: '+x.message)}draw()});
  Q('[data-ttake]',b=>b.onclick=async()=>{const t=FN.tk.find(x=>String(x.id)===b.dataset.ttake);if(!t)return;b.disabled=true;
-  try{const ok=await sbr('POST','rpc/task_take',{p_id:t.id});if(ok){t.user_id=ME.id;t.status='ok';const e=fnEv(t.event_id);if(e)pushTo('admins','🙋 '+ME.name+' bierze: '+t.label,e.title+', '+fnDt(e),'./?tab=a&inf=w');acToast('Zapisano, dzięki!')}else{alert('Ktoś był szybszy.');FN.ev=null}}catch(x){alert('Nie udało się: '+x.message)}draw()});
+  try{const ok=await sbr('POST','rpc/task_take',{p_id:t.id});if(ok){t.user_id=ME.id;t.status='ok';const e=fnEv(t.event_id);if(e)fnEvt('taken',t.id,'🙋 '+ME.name+' bierze: '+t.label,e.title+', '+fnDt(e));acToast('Zapisano, dzięki!')}else{alert('Ktoś był szybszy.');FN.ev=null}}catch(x){alert('Nie udało się: '+x.message)}draw()});
 }}
 </script>
 </body></html>
