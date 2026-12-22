@@ -73,6 +73,8 @@ if(k==='czat'){e.style.background='linear-gradient(rgba(16,12,8,.8),rgba(16,12,8
 if(k==='login'){e.style.background='linear-gradient(rgba(16,12,8,.7),rgba(16,12,8,.74) 48%,rgba(16,12,8,.9)),url(t-wnetrze.jpg) center/cover';return}
 const [f,x,y,t,s,z]=FT[k]||FT.wnetrze;
 e.style.background=cienF='linear-gradient(rgba(16,12,9,.74),rgba(16,12,9,.46) '+u(78)+',rgba(16,12,9,.06) '+u(118)+',rgba(16,12,9,.12) '+u(185)+',rgba(20,16,11,.74) '+u(z)+',#14100b '+u(z+58)+'),url('+f+') '+(x==='c'?'center':u(x))+' calc(var(--gora) + '+u(y)+') / '+(t==='w'?u(s)+' auto':'auto '+u(s))+' no-repeat #14100b'}
+/* pora dnia: rano światło z okna, wieczorem i w nocy ciemniej, a świece świecą mocniej */
+const pora=()=>{const h=new Date().getHours();return h>=5&&h<10?'rano':h<17&&h>=10?'dzien':h>=17&&h<21?'wieczor':'noc'};
 /* okres liturgiczny: zdjęcie, kolor kreski i nazwa */
 function okres(d){const n=LD.dn(d.getFullYear(),d.getMonth(),d.getDate()),I=LD.info(n),t=[d.getMonth()+1,d.getDate()],nm=I.nm,kol={v:'#a98ad6',w:'#f3e2b3',r:'#ff9c8f',g:'#7fc79a',p:'#f0a9c8'}[I.c];let f='zwykly',s=I.s;
 if(/Palmowa/.test(nm)){f='palmowa';s='Niedziela Palmowa'}else if(/Wielki Czwartek/.test(nm)){f='czwartek';s='Wielki Czwartek'}else if(/Wielki Piątek/.test(nm)){f='piatek';s='Wielki Piątek'}
@@ -173,7 +175,7 @@ const TX=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)
 function draw(sila){const pg=G?{f:BR[G],foto:'login',nav:''}:PG[R.p]||PG.dzis,key=G?'g:'+G:R.p+'/'+R.a.join('/');
 if(sila!==true&&key===KEY&&!pg.czat&&TX()){PEND=true;return}PEND=false;
 let h;try{h=pg.f(...R.a)}catch(e){console.error(e);h='<p class="mut">Coś poszło nie tak na tym ekranie. Wróć i spróbuj jeszcze raz.</p>'}
-const ft=typeof pg.foto==='function'?pg.foto(...R.a):pg.foto;foto(ft,pg.stoi);document.body.classList.toggle('czat',!!pg.czat);
+const ft=typeof pg.foto==='function'?pg.foto(...R.a):pg.foto;foto(ft,pg.stoi);document.body.dataset.pora=pora();document.body.classList.toggle('czat',!!pg.czat);
 menu(G?'':pg.nav||R.p);const app=$('#app');
 if(pg.czat&&key===KEY&&pg.upd)pg.upd();else if(h!==HTML||key!==KEY){app.innerHTML=h;if(key!==KEY){app.classList.remove('wej');void app.offsetWidth;app.classList.add('wej')}HTML=h;KEY=key;if(pg.po)pg.po()}
 ocBar();if(!G)poRys()}
