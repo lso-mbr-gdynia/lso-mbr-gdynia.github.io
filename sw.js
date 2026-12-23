@@ -1,6 +1,6 @@
 // Praca bez internetu (ostatnio widziana wersja) i powiadomienia. Przy nowej wersji plików podbij numer V.
-const V = 'lso-nowa-7', PRE = 'lso-nowa-';
-const SHELL = ['./', 'styl.css?v=7', 'ustawienia.js', 'dane.js?v=7', 'app.js?v=7', 'manifest.webmanifest', 'icon-192.png', 'logo.png',
+const V = 'lso-nowa-8', PRE = 'lso-nowa-';
+const SHELL = ['./', 'styl.css?v=8', 'ustawienia.js', 'dane.js?v=8', 'app.js?v=8', 'manifest.webmanifest', 'icon-192.png', 'logo.png',
   'inter.woff2', 'inter-pl.woff2', 'gelasio.woff2', 'gelasio-pl.woff2', 'gelasio-i.woff2', 'gelasio-i-pl.woff2',
   'r-aspirant.webp', 'r-ministrant.webp', 'r-lektor.webp', 'r-ceremoniarz.webp', 'r-ksiadz.webp'];
 const WAIT = 4000; // przy słabym zasięgu po 4 s pokazujemy zapisaną wersję, a nowa pobiera się w tle
@@ -28,7 +28,11 @@ self.addEventListener('fetch', e => {
 });
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'LSO MBR Gdynia', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './' } }));
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.title || 'LSO MBR Gdynia', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './' } }),
+    // liczba na ikonie: o jeden więcej, dokładną ustawi aplikacja po otwarciu
+    (async () => { try { const c = await caches.open('lso-licznik'), r = await c.match('n'), n = (r ? parseInt(await r.text(), 10) || 0 : 0) + 1; await c.put('n', new Response(String(n))); if (navigator.setAppBadge) await navigator.setAppBadge(n); } catch (_) {} })()
+  ]));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
