@@ -158,6 +158,24 @@ def koleda(h, teraz):
     except Exception as ex:
         print("UWAGA kolęda (uruchom supabase_nowa_wersja.sql, jeśli jeszcze nie):", str(ex)[:120])
 
+def msze(h, teraz):
+    """Zapisy na Msze: dzień wcześniej po 16:00 każdy zapisany dostaje jedno przypomnienie."""
+    if teraz.hour < 16: return
+    try:
+        jutro = (teraz.date() + dt.timedelta(days=1)).isoformat()
+        zs = json.loads(urllib.request.urlopen(urllib.request.Request(
+            SB_URL + f"/rest/v1/msze_zapisy?select=id,hour,fn,user_id&day=eq.{jutro}&reminded=eq.false&order=hour.asc", headers=h), timeout=30).read() or b"[]")
+        kto = {}
+        for z in zs: kto.setdefault(z["user_id"], []).append(z)
+        for uid, L in kto.items():
+            notify("🕯️ Jutro służysz", ", ".join(z["hour"] + (" (" + z["fn"] + ")" if z["fn"] else "") for z in L) + ". Nie możesz? Wypisz się w aplikacji.", "./?tab=a&inf=m", [uid])
+            ids = ",".join(str(z["id"]) for z in L)
+            urllib.request.urlopen(urllib.request.Request(SB_URL + f"/rest/v1/msze_zapisy?id=in.({ids})", data=b'{"reminded":true}',
+                                   headers={**h, "Prefer": "return=minimal"}, method="PATCH"), timeout=30)
+        print("przypomnienia o Mszach:", len(kto))
+    except Exception as ex:
+        print("UWAGA zapisy na Msze:", str(ex)[:120])
+
 def reminders():
     """Przypomnienie dzień przed wydarzeniem LSO (raz na wydarzenie), tylko między 8:00 a 21:00 czasu polskiego."""
     key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
@@ -216,6 +234,7 @@ def reminders():
                                headers={**h, "Prefer": "return=minimal"}, method="PATCH"), timeout=30)
     print("przypomnienia wysłane:", len(evs))
     koleda(h, now.astimezone(pl))
+    msze(h, now.astimezone(pl))
     # prośby o zastępstwo zgłoszone w nocy (treść układa funkcja send-push, każda idzie tylko raz)
     try:
         ts = json.loads(urllib.request.urlopen(urllib.request.Request(

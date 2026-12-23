@@ -631,7 +631,7 @@ const FI=[
 [/ceremoniarz/i,'ceremoniarz','Prowadzisz służbę: dajesz znaki i pilnujesz kolejności.',[]],
 [/kropi|wod[aęy]/i,'woda','Niesiesz kropidło i wodę święconą.',['pokropienie','wod']],
 [/akolit/i,'ministrantoltarza','Pomagasz przy ołtarzu: dary, naczynia, Komunia.',['przygotowanie darów','przygotowanie ołtarza','komuni','puszk']],
-[/dzwon/i,'ministrantoltarza','Dzwonisz dzwonkami przy podniesieniu.',['dzwon','modlitwa eucharystyczna','błogosławieństwo najśw']],
+[/dzwon|gong/i,'ministrantoltarza','Dzwonisz dzwonkami przy podniesieniu.',['dzwon','modlitwa eucharystyczna','błogosławieństwo najśw']],
 [/mszał/i,'lektor','Trzymasz mszał przed celebransem przy modlitwach.',['kolekta','modlitwa po komunii','modlitwa celebransa','modlitwa z miejsca','prefacj']],
 [/mitr/i,'ceremoniarz','Podajesz i przechowujesz mitrę biskupa.',[]],
 [/pastora/i,'ceremoniarz','Podajesz i przechowujesz pastorał biskupa.',[]],
@@ -656,3 +656,14 @@ const FILMY=[
 ['film-krzyz.mp4','Jak nieść krzyż','Chwyt, tempo i miejsce w procesji.','1. Dłonie na drzewcu, wizerunek zwrócony do przodu. 2. Wolny, równy krok środkiem nawy. 3. Odstawienie krzyża.'],
 ['film-swiece.mp4','Jak nieść świece','Obok krzyża i przy Ewangelii.','1. Chwyt lichtarza: jedna dłoń pod spodem, druga wyżej. 2. Dwóch ministrantów idzie równo. 3. Ustawienie po bokach ambony.'],
 ['film-poklon.mp4','Przyklęknięcie i ukłon','Kiedy klękamy, a kiedy się kłaniamy.','1. Przyklęknięcie na prawe kolano, do samej podłogi, plecy proste. 2. Głęboki ukłon przed ołtarzem. 3. Skłon głowy.']];
+/* ZAPISY NA MSZE: stały plan [godzina, miejsce, dopisek]. „funkcje” są w niedziele i święta, w tygodniu wystarczy „Będę”. */
+const GRAF={
+niedziela:[['08:00','górny kościół'],['09:30','dolny kościół'],['10:30','górny kościół'],['11:30','dolny kościół'],['12:30','górny kościół','Suma'],['18:00','dolny kościół']],
+tydzien:[['08:30','dolny kościół'],['18:00','dolny kościół']],
+pierwszyPiatek:[['08:30','górny kościół'],['17:30','górny kościół','dla dzieci'],['18:00','górny kościół'],['19:00','górny kościół','dla młodzieży']],
+funkcje:['Ołtarz','Dzwonki','Gong','Lektor I','Lektor II','Mszał'],
+wszystkie:['Ołtarz','Dzwonki','Gong','Lektor I','Lektor II','Mszał','Kadzielnica','Łódka','Krzyż','Świeca I','Świeca II'],
+pogrzeb:['Ołtarz','Lektor I','Krzyż','Kadzielnica','Łódka'],
+swieta:['01-01','01-06','08-15','11-01','12-25','12-26']}; // do tego Poniedziałek Wielkanocny i Boże Ciało
+/* UMIEJĘTNOŚCI: [klucz w bazie, nazwa, które funkcje obejmuje] */
+const UM=[['oltarz','Ołtarz',/ołtarz/i],['dzwonki','Dzwonki i gong',/dzwon|gong/i],['lektor','Lektor',/lektor|czyta/i],['mszal','Mszał',/mszał/i],['krzyz','Krzyż',/krzyż|krucyfer/i],['swiece','Świece',/świec|cerofer/i],['lodka','Łódka',/łódk|nawikul/i],['kadzielnica','Kadzielnica',/kadziel|turyfer/i]];
