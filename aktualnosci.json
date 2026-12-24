@@ -17,26 +17,26 @@
   "items": [
    "Sobota godz 18.00",
    "Niedziela 13 grudzień 2026 r. (3 Niedziela Adwentowa)",
-   "00. 9.30. 10.30. 11.30. 12.30. 18.00. Msza święta z nauką dla dorosłych",
+   "8.00. 9.30. 10.30. 11.30. 12.30. 18.00. Msza święta z nauką dla dorosłych",
    "Msza święta z nauką dla dorosłych",
    "Msza święta z nauką dla dorosłych ( msza dziecięca )",
    "Msza święta z nauką dla dorosłych",
    "Msza święta z nauką dla dorosłych",
    "Msza święta z nauką dla dorosłych",
    "Poniedziałek 14 grudnia 2026 r.",
-   "30. 18.00. 19.00. 20.00. Msza święta z nauką dla dorosłych",
-   "00 Nauka dla dorosłych",
+   "8.30. 18.00. 19.00. 20.00. Msza święta z nauką dla dorosłych",
+   "10.00 Nauka dla dorosłych",
    "Msza święta z nauką dla dorosłych",
    "Nauka dla młodzieży : BIERZMOWANI i licealnej",
    "Nauka dla dorosłych zakończona Apelem Jasnogórskim",
    "Wtorek 15 grudnia 2026 r.",
-   "30. 18.00. 19.00. 20.00. Msza święta z nauką dla dorosłych",
-   "00 Nauka dla dorosłych",
+   "8.30. 18.00. 19.00. 20.00. Msza święta z nauką dla dorosłych",
+   "10.00 Nauka dla dorosłych",
    "Msza święta z nauką dla dorosłych",
    "Nauka dla młodzieży : BIERZMOWANI i licealnej",
    "Nauka dla dorosłych zakończona Apelem Jasnogórskim",
    "Środa 16 grudzień 2026 r.",
-   "30. 10.00 18.00. 19.00. 20.00. Msza święta z nauką dla dorosłych",
+   "8.30. 10.00 18.00. 19.00. 20.00. Msza święta z nauką dla dorosłych",
    "Msza święta z nauka dla dorosłych",
    "Msza święta z nauką dla dorosłych",
    "Msza święta z nauką dla młodzieży : Bierzmowani i licealnej"
@@ -60,7 +60,9 @@
    "Prezentowane wizualizacje przedstawiają planowaną koncepcję architektury wnętrza górnego kościoła, która będzie podstawą dalszych prac projektowych i realizacyjnych.",
    "Projekt został pozytywnie zaopiniowany przez Komisję Sztuki Sakralnej Archidiecezji Gdańskiej i zarekomendowany przez Ks. Arcybiskupa oraz Komisję do dalszych prac z uwzględnieniem przedstawionych uwag.",
    "Przed nami jeszcze długa droga. Modernizacja będzie realizowana etapami i – podobnie jak wcześniejsze prace prowadzone w naszej świątyni – wymaga czasu oraz znacznych środków finansowych.",
-   "Mamy nadzieję, że wspólnym wysiłkiem uda się stworzyć piękne i ponadczasowe wnętrze, które będzie służyło kolejnym pokoleniom naszej parafii. Autorem koncepcji architektury wnętrza jest arch. wnętrz Paweł Trzeciak | 3PROJEKT www.3projekt.com"
+   "Mamy nadzieję, że wspólnym wysiłkiem uda się stworzyć piękne i ponadczasowe wnętrze, które będzie służyło kolejnym pokoleniom naszej parafii.",
+   "Autorem koncepcji architektury wnętrza jest arch. wnętrz Paweł Trzeciak | 3PROJEKT",
+   "www.3projekt.com"
   ]
  },
  {
@@ -71,17 +73,17 @@
    "Od środy 1 lipca rozpoczynamy letni plan odprawiania Mszy św. w niedzielę.",
    "Oznacza to, że od 1 lipca do 31 sierpnia Msze św. będą odprawiane w następującym porządku:",
    "NIEDZIELA",
-   "00 dolny kościół",
-   "30 dolny kościół",
-   "30 dolny kościół",
-   "30 dolny kościół",
-   "00 dolny kościół",
+   "08.00 dolny kościół",
+   "09.30 dolny kościół",
+   "11.30 dolny kościół",
+   "12.30 dolny kościół",
+   "18.00 dolny kościół",
    "DZIEŃ POWSZEDNI",
-   "30 dolny kościół",
-   "00 dolny kościół",
+   "08.30 dolny kościół",
+   "18.00 dolny kościół",
    "PIERWSZY PIĄTEK MIESIĄCA",
-   "30 dolny kościół",
-   "00 dolny kościół",
+   "08.30 dolny kościół",
+   "18.00 dolny kościół",
    "UWAGA – W związku z remontem górnego kościoła wszystkie msze św. odprawiane będą w dolnym kościele – do odwołania."
   ]
  },
@@ -108,9 +110,17 @@
   "items": [
    "Drodzy Parafianie,",
    "w najbliższy czwartek, 4 czerwca, przypada uroczystość Bożego Ciała.",
-   "Msze święte w czwartek będą odprawiane w następującym porządku: – 8:00, – 9:30, – suma o 10:30 – po sumie wyruszy procesja z Najświętszym Sakramentem, – około 13:00 – msza bezpośrednio po procesji.",
+   "Msze święte w czwartek będą odprawiane w następującym porządku:",
+   "– 8:00,",
+   "– 9:30,",
+   "– suma o 10:30 – po sumie wyruszy procesja z Najświętszym Sakramentem,",
+   "– około 13:00 – msza bezpośrednio po procesji.",
    "Procesja Bożego Ciała przejdzie trasą do czterech ołtarzy. Przejdziemy ulicami: Chabrową, Jaskółczą, Kartuską, Demptowską, Skarbką i pod obwodnicą z powrotem do kościoła.",
-   "Prosimy wiernych o liczny i pobożny udział w procesji Bożego Ciała oraz o udekorowanie trasy, domów i mieszkań. Prosimy o przygotowanie czterech ołtarzy: 1 – u państwa Borysiewiczów, ul. Demptowska 53, 2 – u państwa Ziółkowskich, ul. Demptowska 95, 3 – u państwa Rogowskich, ul. Skarbka 95, 4 – u państwa Szmitke, ul. Skarbka 18 A.",
+   "Prosimy wiernych o liczny i pobożny udział w procesji Bożego Ciała oraz o udekorowanie trasy, domów i mieszkań. Prosimy o przygotowanie czterech ołtarzy:",
+   "1 – u państwa Borysiewiczów, ul. Demptowska 53,",
+   "2 – u państwa Ziółkowskich, ul. Demptowska 95,",
+   "3 – u państwa Rogowskich, ul. Skarbka 95,",
+   "4 – u państwa Szmitke, ul. Skarbka 18 A.",
    "Porządek procesji Bożego Ciała: krzyż, chorągwie, feretrony, dzieci po Komunii Świętej w strojach komunijnych, dziewczynki niosące poduszki i rozsypujące kwiaty, ministranci – za baldachimem: chór i wszyscy wierni.",
    "Prosimy pamiętać, że udział w procesji nie zwalnia z obowiązku uczestnictwa we Mszy Świętej w tym dniu, a po spełnieniu zwykłych warunków można uzyskać odpust zupełny. Mszy Świętej o godz. 18:00 nie będzie.",
    "Prosimy o nieparkowanie samochodów przed wejściem do kościoła, szczególnie przed godziną 10:30, aby procesja mogła swobodnie wyjść na ulicę Chabrową."
@@ -121,7 +131,7 @@
   "date": "2026-05-22T19:26:11+00:00",
   "url": "https://mbrozancowa.pl/aktualnosci-1/pielgrzymka-do-wejherowa/",
   "items": [
-   "W sobotę 30 maja i niedzielę 31 maja odbędzie się coroczna piesza pielgrzymka do Wejherowa. Msza na rozpoczęcie pielgrzymki w sobotę 30 maja o godz. 06.30, po niej wymarsz, a powrót w niedzielę ok. 1900. Wszystkich, którzy chcieliby się czynnie zaangażować zapraszamy na spotkanie w środę o 1900 do górnego kościoła."
+   "W sobotę 30 maja i niedzielę 31 maja odbędzie się coroczna piesza pielgrzymka do Wejherowa. Msza na rozpoczęcie pielgrzymki w sobotę 30 maja o godz. 06.30, po niej wymarsz, a powrót w niedzielę ok. 19.00. Wszystkich, którzy chcieliby się czynnie zaangażować zapraszamy na spotkanie w środę o 19.00 do górnego kościoła."
   ]
  }
 ]
