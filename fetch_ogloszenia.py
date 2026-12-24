@@ -35,7 +35,7 @@ INT_FEED = BASE + "/category/intencje-mszalne/feed/"
 SB_URL = "https://njmwkktkctmfeyhqzbky.supabase.co"
 LIMIT = 12
 # Pomijamy wzmianki o zmarłych parafianach (imię, wiek, ulica). Usuń tę linię, jeśli parafia woli je pokazywać.
-SKIP = re.compile(r"^(?:w tym tygodniu\s+)?zmar[łl]", re.I)
+SKIP = re.compile(r"^(?:w\s+(?:tym|minionym|ubiegłym|zeszłym|ostatnim|mijającym)\s+tygodniu\s+)?(?:zmar[łl](?!ych)|odesz|pożegnal)", re.I)
 NS = "{http://purl.org/rss/1.0/modules/content/}encoded"
 TIME = re.compile(r"^\d{1,2}[.:,]\d{2}\b")
 
@@ -52,25 +52,49 @@ def get(url, mock):
 def clean(t): return re.sub(r"\s+", " ", t.replace("\xa0", " ")).strip()
 
 class Blocks(HTMLParser):
+    """Zbiera akapity (p) i punkty (li). Godziny zapisane indeksem górnym (8<sup>30</sup>) zamienia na 8.30."""
     def __init__(self):
-        super().__init__(); self.out = []; self.cur = None
+        super().__init__(); self.out = []; self.cur = None; self.sup = False
     def handle_starttag(self, tag, attrs):
-        if tag in ("p", "li"): self.cur = []
-        elif tag == "br" and self.cur is not None: self.cur.append(" ")
+        if tag in ("p", "li"): self.cur = []; self.kind = tag
+        elif tag == "br" and self.cur is not None: self.cur.append("\n")
+        elif tag == "sup": self.sup = True
     def handle_endtag(self, tag):
+        if tag == "sup": self.sup = False
         if tag in ("p", "li") and self.cur is not None:
-            t = re.sub(r"^\d+\s*[.)]\s*", "", clean("".join(self.cur)))
-            if t and not SKIP.match(t): self.out.append(t)
+            for x in "".join(self.cur).split("\n"):
+                if clean(x): self.out.append((self.kind, clean(x)))
             self.cur = None
     def handle_data(self, d):
-        if self.cur is not None: self.cur.append(d)
+        if self.cur is None: return
+        if self.sup and re.fullmatch(r"\s*\d{2}\s*", d) and re.search(r"(?<!\d)\d{1,2}$", "".join(self.cur)): d = "." + d.strip()
+        self.cur.append(d)
+
+NUM = re.compile(r"^(\d{1,2})\s*[.)]\s*(.+)$")
+DATA = re.compile(r"^\d{1,2}\s*[.,]?\s*(?:n|nd|niedz|pn|pon|wt|śr|cz|pt|pi|sob)\b", re.I)  # „02. 01 SOB …” to data, nie numer punktu
+
+def punkty(blocks):
+    """Punkt ogłoszeń zaczyna się od kolejnego numeru. Godziny („16.00. W okresie…”), daty („02. 01 SOB…”)
+    i wiersze bez numeru należą do punktu powyżej."""
+    out, nr, num = [], 0, any(NUM.match(t) and NUM.match(t).group(1) == "1" for k, t in blocks)
+    for kind, t in blocks:
+        m = NUM.match(t)
+        godz = re.match(r"^\d{1,2}[.:]\d{2}(?!\d)", t)
+        if m and num and not godz and not DATA.match(m.group(2)) and nr < int(m.group(1)) <= nr + 2:
+            nr = int(m.group(1)); out.append(m.group(2))
+        elif not num or not out: out.append(re.sub(r"^\d{1,2}\s*[.)]\s+(?!\d)", "", t))
+        else:
+            ost = out[-1].split("\n")[-1]
+            # długi wiersz urwany w pół zdania łączymy spacją, resztę zaczynamy od nowej linii
+            out[-1] += (" " if len(ost) > 60 and not re.search(r"[.!?:;]$", ost) else "\n") + t
+    return [x for x in out if not SKIP.match(x)]
 
 def feed(url, mock):
     posts = []
     for it in parse_xml(get(url, mock)).iter("item"):
         p = Blocks(); p.feed(it.findtext(NS) or "")
         posts.append({"title": clean(it.findtext("title") or ""), "date": parsedate_to_datetime(it.findtext("pubDate")).isoformat(),
-                      "url": it.findtext("link") or "", "items": p.out[:25]})
+                      "url": it.findtext("link") or "", "items": punkty(p.out)[:25]})
     posts = [p for p in posts if p["items"]][:LIMIT]
     if not posts: raise ValueError("brak wpisów w kanale")
     return posts
