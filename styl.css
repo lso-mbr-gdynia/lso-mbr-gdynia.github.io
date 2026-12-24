@@ -97,7 +97,7 @@ body.ciemno #foto{filter:brightness(.5) saturate(.65)}
 /* pytanie dnia, witraż */
 .pyo{display:grid;gap:8px}.pyo .odp{min-height:48px;padding:8px 16px;font-size:15px}
 canvas.wit{display:block;width:100%;height:auto}.wip{display:flex;align-items:center;gap:14px;color:var(--tekst);border-top:1px solid var(--linia);padding-top:12px}.wip canvas.wit{width:48px;flex:none}.wip>.ros{flex:1;min-width:0}.wip b,.wip .mut{display:block}.karta.wip.duze{border:1px solid var(--linia);padding:12px 16px}.karta.wip.duze canvas.wit{width:66px}
-.wio{position:relative;width:min(82%,350px);margin:0 auto}.wio:before{content:"";position:absolute;inset:-12% -22%;background:radial-gradient(closest-side,rgba(255,206,120,.5),rgba(255,190,110,.14) 58%,rgba(255,190,110,0));opacity:calc(.12 + var(--p)*.88)}.wio canvas{position:relative}
+.wio{position:relative;width:min(82%,350px);margin:0 auto}.wio:before{content:"";position:absolute;inset:-12% -10%;background:radial-gradient(closest-side,rgba(255,206,120,.5),rgba(255,190,110,.14) 58%,rgba(255,190,110,0));opacity:calc(.12 + var(--p)*.88)}.wio canvas{position:relative}
 .wis{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px;margin-top:10px}.wis a{color:var(--tekst2);text-align:center;font-size:13px;line-height:1.35}.wis small{font-size:13px;display:block;margin-top:5px}
 /* droga i pojedynek */
 .dro{width:100%;max-width:400px;margin:0 auto;display:block}.dro .sc{fill:none;stroke:#5a4623;stroke-width:5;stroke-linejoin:round;stroke-dasharray:2 10;stroke-linecap:round}.dro circle{fill:#1d160d;stroke:#3a2f21;stroke-width:2}.dro text{fill:#8f8268;font:600 15px var(--f);text-anchor:middle}.dro .o circle{stroke:#8a6a2c}.dro .o text{fill:var(--tekst)}.dro .z circle{fill:var(--zloto);stroke:#f6de8d}.dro .z text{fill:var(--nazlocie)}.dro .w circle{stroke:#fff3c8;stroke-width:4}
@@ -145,6 +145,7 @@ nav a.on{color:rgb(var(--kj))}.nav-i{background:rgba(var(--kd),.32);box-shadow:i
 .zk>button:first-child{grid-template-columns:auto auto 1fr;align-items:center}
 .kalt{display:inline-flex;align-items:center;gap:8px;align-self:flex-start}
 .naf .b.o{background:#3a2c14}
+.wis button{border:0;background:none;padding:0;color:var(--tekst2);text-align:center;line-height:1.35}.wis button img,.wgd img{display:block;width:100%;aspect-ratio:2/3}.wgd{border:0;background:none;padding:0;width:min(86%,320px);align-self:center}
 .kdd{width:46px;flex:none;text-align:center}.kdd b{display:block;font:700 25px/1 var(--s)}.kdd small{font-size:13px;color:var(--cichy)}
 #bly{position:fixed;z-index:30;left:50%;top:0;width:min(100vw,520px);height:100vh;transform:translateX(-50%);pointer-events:none;--bl:79,191,138;background:radial-gradient(80% 60% at 50% 50%,rgba(var(--bl),.05),rgba(var(--bl),.26))}#bly.r{--bl:226,96,79}
 .fis.gz .karta{border-color:#4fbf8a!important;background:linear-gradient(rgba(79,191,138,.3),rgba(79,191,138,.14)),#1f180f}.fis.gc .karta{border-color:#e2604f!important;background:linear-gradient(rgba(226,96,79,.3),rgba(226,96,79,.14)),#1f180f}
