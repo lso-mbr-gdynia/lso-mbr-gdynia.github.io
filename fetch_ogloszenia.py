@@ -73,6 +73,8 @@ class Blocks(HTMLParser):
 NUM = re.compile(r"^(\d{1,2})\s*[.)]\s*(.+)$")
 DATA = re.compile(r"^\d{1,2}\s*[.,]?\s*(?:n|nd|niedz|pn|pon|wt|śr|cz|pt|pi|sob)\b", re.I)  # „02. 01 SOB …” to data, nie numer punktu
 
+PLAN = re.compile(r"^\d{1,2}[.\s]+(?:[IVX]+|\d{1,2})\s*\.?\s*(?:n|nd|niedz|pn|pon|wt|śr|cz\w*|pt|pią|sob)\b", re.I)  # „28 XII PN …”, „07. 01 CZT …”: nowy wiersz planu
+
 def punkty(blocks):
     """Punkt ogłoszeń zaczyna się od kolejnego numeru. Godziny („16.00. W okresie…”), daty („02. 01 SOB…”)
     i wiersze bez numeru należą do punktu powyżej."""
@@ -86,7 +88,7 @@ def punkty(blocks):
         else:
             ost = out[-1].split("\n")[-1]
             # długi wiersz urwany w pół zdania łączymy spacją, resztę zaczynamy od nowej linii
-            out[-1] += (" " if len(ost) > 60 and not re.search(r"[.!?:;]$", ost) else "\n") + t
+            out[-1] += (" " if len(ost) > 60 and not re.search(r"[.!?:;]$", ost) and not PLAN.match(t) else "\n") + t
     return [x for x in out if not SKIP.match(x)]
 
 def feed(url, mock):

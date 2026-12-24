@@ -1,6 +1,6 @@
 // Praca bez internetu (ostatnio widziana wersja) i powiadomienia. Przy nowej wersji plików podbij numer V.
-const V = 'lso-nowa-13', PRE = 'lso-nowa-';
-const SHELL = ['./', 'styl.css?v=13', 'ustawienia.js', 'dane.js?v=13', 'app.js?v=13', 'manifest.webmanifest', 'icon-192.png', 'logo.png',
+const V = 'lso-nowa-14', PRE = 'lso-nowa-';
+const SHELL = ['./', 'styl.css?v=14', 'ustawienia.js', 'dane.js?v=14', 'app.js?v=14', 'manifest.webmanifest', 'icon-192.png', 'logo.png',
   'inter.woff2', 'inter-pl.woff2', 'gelasio.woff2', 'gelasio-pl.woff2', 'gelasio-i.woff2', 'gelasio-i-pl.woff2',
   'r-aspirant.webp', 'r-ministrant.webp', 'r-lektor.webp', 'r-ceremoniarz.webp', 'r-ksiadz.webp'];
 const WAIT = 4000; // przy słabym zasięgu po 4 s pokazujemy zapisaną wersję, a nowa pobiera się w tle
